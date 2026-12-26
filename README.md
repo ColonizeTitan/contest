@@ -17,7 +17,7 @@ Visitors walk and fly around a shared settlement on Titan, change a colony plan 
 | `site/grants.js`, `site/app.js`, `site/town.js` | The grant screens, the other screens, and the 3D settlement |
 | `schema.sql` | The database tables (Cloudflare D1). It is safe to run more than once. |
 | `PDFs/` | The documents that the plans start from. The site links to these files, so do not move or rename them. |
-| `*.twee`, `*-story-format.html`, `twinery.png` | The original Twine prototype from 2016 |
+| `old/` | The original Twine prototype from 2016, and a shorter version of the Carroll paper |
 
 ## Run it on your computer
 
@@ -74,7 +74,7 @@ Still open:
 
 Jim Salsman started the contest in December 2016 as a Twine story. This was its first flowchart:
 
-![The first Twine flowchart](twinery.png)
+![The first Twine flowchart](old/twinery.png)
 
 ## License
 
