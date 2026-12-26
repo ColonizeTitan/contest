@@ -14,3 +14,5 @@ What you will need to do later:
 * Look at /#/admin regularly. New plans and first comments wait there for your approval, and the site doesn't email you about them.
 * If a lawyer changes the terms or privacy text, edit the files in site/, change the date at the top, upload again, and commit the same files. For an important change, put a message on the site 14 days before, as the policies promise.
 * Leave grant officers, the sponsor, and the ten legal checks until you have a sponsor. Until then, donations and grant rounds stay closed.
+
+Ref.: https://claude.ai/chat/430f7317-b77b-3aa0-addb-244405424ee1
