@@ -49,3 +49,16 @@ export const PEOPLE = [
     gripe: { say: 'Noise, smells, and each other. A day here lasts 16 Earth days and Saturn is hidden by haze, so there is no view to calm anyone. Private rooms matter more than you would think.', go: [back, bye] },
     own: { say: 'Good question for your risk analysis. If one company sells the air, what happens to a person who cannot pay? Some plans say. Most forget to.', go: [back, bye] } } },
 ];
+// Introductions for people who are new to the subject. Plain links, so that no other site can track visitors here.
+export const INTRO = [
+  { kind: 'Read', links: [
+    ['https://en.wikipedia.org/wiki/Colonization_of_Titan', 'Colonization of Titan', 'Wikipedia. The case for living there, and the problems.'],
+    ['https://science.nasa.gov/mission/dragonfly/', 'Dragonfly', 'NASA. A nuclear-powered rotorcraft, due to launch in 2028 and reach Titan in 2034.']] },
+  { kind: 'Watch', links: [
+    ['https://www.youtube.com/watch?v=1_xm-KIO7jc', 'Let Me Explain Why It Would Be Preferable To Colonize Titan Instead Of Mars!', 'Insane Curiosity, on YouTube.'],
+    ['https://www.youtube.com/watch?v=vx18fznEVVM', 'Terraforming Titan and The Moons of Saturn', 'Anton Petrov, on YouTube, in the simulator Universe Sandbox 2.']] },
+  { kind: 'Play', links: [
+    ['https://fireflyworlds.com/games/spacecolony/', 'Space Colony', 'Keep a small, quarrelsome crew working.'],
+    ['https://planetbase.madrugaworks.com/', 'Planetbase', 'Keep a base supplied with air, water, food and power.'],
+    ['https://rimworldgame.com/', 'RimWorld', 'Keep the survivors of a crash alive.']] },
+];

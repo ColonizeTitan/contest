@@ -1,6 +1,6 @@
 import * as Sim from './sim.js';
 import * as Story from './story.js';
-import { STORY, PEOPLE } from './content.js';
+import { STORY, PEOPLE, INTRO } from './content.js';
 import { makeGrants } from './grants.js';
 
 // ---------------------------------------------------------------- basics
@@ -67,10 +67,12 @@ const STAGES = [3, 10, 30, 80, 200]; // shifts that add a building; every job st
 
 async function home() {
   main.innerHTML = put(h`<section class="stage" id="stage" aria-label="Shared settlement"><div id="gl" style="position:absolute;inset:0"></div>
-    <div class="hail" id="hail"><button class="x" aria-label="Close this panel">&times;</button><h1>Everyone here is building one town</h1><p>Work a shift and the settlement on Titan grows for every visitor. Then enter the contest with a plan that would keep it alive.</p><div class="row"><button class="main" id="first">Work a shift</button><a class="btn" href="#/board">Board from Earth</a></div></div>
+    <div class="hail" id="hail"><button class="x" aria-label="Close this panel">&times;</button><h1>Everyone here is building one town</h1><p>Work a shift and the settlement on Titan grows for every visitor. Then enter the contest with a plan that would keep it alive.</p><p><a href="#/" id="toNew">New to Titan? Start here.</a></p><div class="row"><button class="main" id="first">Work a shift</button><a class="btn" href="#/board">Board from Earth</a></div></div>
     <div class="hud" id="hud" role="status"></div><p class="keys">${matchMedia('(pointer: coarse)').matches ? 'Tap the ground to walk, drag to look, tap people to talk.' : 'Click the ground to walk, drag to look, click people to talk. Keys: arrows, space to fly, Enter to talk.'}</p>
     <div class="pad"><button id="talkB">Talk</button><button id="flyB">Fly</button></div><div class="talk" id="talk" role="dialog" aria-label="Conversation" hidden></div></section>
     <div class="wrap page"><section style="margin-top:0"><h2>Shifts</h2><p id="sum"></p><div class="jobs" id="jobs"></div></section>
+    <section id="new"><h2 tabindex="-1">New to Titan?</h2><p>It is Saturn's largest moon, and the only moon with a thick atmosphere. Methane rain feeds rivers, lakes and seas there. The air pressure is about 1.5 times Earth's, so outside you would need oxygen and a heated suit for the extreme cold, but not a pressure suit.</p>
+      <div class="intro">${INTRO.map((g) => h`<div><h3 class="kind">${g.kind}</h3><ul>${g.links.map(([u, t, d]) => h`<li><a href="${u}" rel="noopener">${t}</a><br><small>${d}</small></li>`)}</ul></div>`)}</div></section>
     <section class="split"><div><h2>Shifts each day</h2><div id="hist"></div><details><summary>Show the numbers</summary><div class="scroll" id="histT"></div></details></div><div><h2>People to talk to</h2><p>They know the place. Each one explains something that your plan must deal with.</p><div class="row" id="folk">${PEOPLE.map((p) => h`<button data-id="${p.id}">${p.name}, ${p.role.toLowerCase()}</button>`)}</div></div></section></div>`);
   let town = null, lib = null;
   const levels = () => Object.fromEntries(Object.keys(JOB_NAMES).map((k) => [k, 1 + STAGES.filter((x) => count(k) >= x).length]));
@@ -96,7 +98,7 @@ async function home() {
       $('.x', box).onclick = closeTalk; $$('.a', box).forEach((b) => { b.onclick = () => { const [, next, link] = t.go[b.dataset.i]; next ? go(next) : closeTalk(); if (link) location.hash = link; }; }); $('.a', box).focus({ preventScroll: true }); };
     go('start'); }
   $('#talk').addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeTalk(); $('canvas')?.focus({ preventScroll: true }); } });
-  $('#hail .x').onclick = () => $('#hail').remove(); $('#first').onclick = () => begin(Object.keys(JOB_NAMES).filter((k) => !state.you.shifts.includes(k)).sort((a, b) => count(a) - count(b))[0] || 'homes');
+  $('#hail .x').onclick = () => $('#hail').remove(); $('#toNew').onclick = (e) => { e.preventDefault(); $('#new').scrollIntoView({ block: 'start' }); $('#new h2').focus({ preventScroll: true }); }; $('#first').onclick = () => begin(Object.keys(JOB_NAMES).filter((k) => !state.you.shifts.includes(k)).sort((a, b) => count(a) - count(b))[0] || 'homes');
   $('#folk').addEventListener('click', (e) => { const p = PEOPLE.find((x) => x.id === e.target.dataset.id); if (!p) return; $('#stage').scrollIntoView({ block: 'start' }); town ? town.talkTo(p.id) : talk(p, null); });
   await loadState(); if (!$('#gl')) return; numbers();
   try { lib = await town3d(); if (!lib.hasWebGL()) throw 0; if (!$('#gl')) return; town = lib.createTown($('#gl'), { people: PEOPLE, onTalk: talk, onShiftDone: finish, onHud: (m) => { const x = $('#hud'); if (x) x.textContent = m; } }); live.push(town); town.setLevels(levels()); }
