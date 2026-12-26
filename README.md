@@ -1,44 +1,83 @@
-# ColonizeTitan
-Contest to Create Independent Space Colony Plans
+# Colonize Titan
 
-![Initial Twinery Flowchart](https://raw.githubusercontent.com/jsalsman/colonizetitan/master/twinery.png)
+A contest to create independent space colony plans, live at **https://colonizetitan.org**.
 
-There are two extra PDF files in the PDFs subdirectory, to provide more ideas for the initial draft plans. When the player saves a plan, they should, for example, get to see a movie about the default plan, with some potential problems that their edits may or may not have addressed. These can be updated as the contest progresses, limited by some set budget, and extended as an option.
+[![A settlement on Titan under its haze, with a spinning colony in orbit and Saturn behind it](site/og-preview.png)](https://colonizetitan.org)
 
-The initial budget shown to the user when they are bidding on their "commercial fare" by estimating the plan cost, will depend on the final plans selected and e.g. https://www.nasa.gov/offices/oct/home/roadmaps/index.html
+Visitors walk and fly around a shared settlement on Titan, change a colony plan by playing a branching story or by setting everything themselves, run a 30-year simulation and a budget, and enter the plan in the contest. Anyone can fork a plan, even from one decision in its story.
 
-# To Do
-* submission queue: preliminary proposal and ticket bid form at https://goo.gl/forms/cckvv0FGuSM6T6rh2
-* leaderboard
-* budget generator (based on goods, services, and TRL difference research need estimates per NASA Roadmaps)
-* ticket bid tally database
-* business logic
+## What is here
+
+| Path | Contents |
+| --- | --- |
+| `site/` | The website. This folder is exactly what is deployed. |
+| `site/_worker.js` | The server: accounts, plans, votes, comparisons, judging, grants, escrow records and the public ledger |
+| `site/sim.js` | The mission simulation and the budget generator, with their assumptions |
+| `site/story.js` | The branching story in the plan editor |
+| `site/grants.js`, `site/app.js`, `site/town.js` | The grant screens, the other screens, and the 3D settlement |
+| `schema.sql` | The database tables (Cloudflare D1). It is safe to run more than once. |
+| `PDFs/` | The documents that the plans start from. The site links to these files, so do not move or rename them. |
+| `*.twee`, `*-story-format.html`, `twinery.png` | The original Twine prototype from 2016 |
+
+## Run it on your computer
+
+You need Node.js. There is no build step.
+
+```
+npx wrangler pages dev site --d1 DB=local --binding ADMIN_KEY=a-long-local-test-key
+```
+
+The site creates its tables on the first request. The administration page is at `/#/admin`.
+
+## Deploy it
+
+The site runs on Cloudflare Pages with a D1 database.
+
+1. Create a D1 database, and bind it to the Pages project with the name `DB`.
+2. Add a secret named `ADMIN_KEY`, with at least 16 random characters.
+3. Deploy the folder with `npx wrangler pages deploy site --project-name colonizetitan`. As an alternative, zip the contents of `site/` (not the folder itself) and upload the .zip in the Cloudflare dashboard.
+
+`ESCROW_EMAIL`, `ESCROW_API_KEY` and `ESCROW_ENV` are optional. They connect the grant records to Escrow.com. Never put a key in this repository.
+
+If you run a copy at another address, change `https://colonizetitan.org` in `index.html`, `terms.html`, `privacy.html`, `robots.txt` and `sitemap.xml`.
+
+## Grants
+
+The site can record donations, panel judging, awards and escrow milestones. It never holds or moves money. Donations and rounds stay closed until a named sponsor, the legal checks and the approval of two officers are complete. This software does not make a grant program legal by itself. Ask a lawyer.
+
+## Starting documents
+
+* [Benton et al. (2012)](PDFs/Benton2012.pdf)
+* [Sorensen (2005)](PDFs/Sorensen2005.pdf)
+* [Ashmore et al. (2001), Clarke Station](PDFs/ClarkeStation2001.pdf)
+* [Carroll (2010)](PDFs/Carroll2010.pdf)
+* [Longman and Skelton (2013)](PDFs/Longman2013.pdf)
+* [Hall (2016)](PDFs/Hall2016.pdf)
+* [Summerford (2012)](PDFs/Colonized_Interstellar_Vessel.pdf)
+* [Armstrong, editor (2017), Star Ark](PDFs/Armstrong2017.pdf)
+
+These files belong to their copyright owners, and the licenses below do not cover them. See [PDFs/README.txt](PDFs/README.txt).
+
+## To do
+
+Done since 2016: submission queue, leaderboard, budget generator, bid tally database, risk analysis in each plan, and the contest's business logic.
+
+Still open:
+
+* a sponsor for the grant program
 * auction plan
 * customer deck and passenger ad video
 * investor deck and video
-* license graphic art
-* risk analysis
-* business plan: product, service, and growth estimates; mission statement; key personnel; marketing plan (including but not limited to: unit pricing, demand generation, brand development); comparison with competition (including e.g.: overview of competitors and customers); operational plan (including e.g.: intellectual property plan, staffing plan); financial plan (including e.g.: pro-forma budget, cash flow, and financial projections); risk analysis and mitigation; executive summary; financial plan summary
+* business plan: products, growth estimates, mission statement, key personnel, marketing, competition, operations, finances and risks
 
-# Copyright
-Copyright released under the GNU Affero General Public License or any subsequent version of that or the Apache License with superior patent cross-licensing provisions. By Jim Salsman, December 2016.
+## History
 
-# More Information about Twine, Twinery.org, and Twee
-http://twinery.org
+Jim Salsman started the contest in December 2016 as a Twine story. This was its first flowchart:
 
-https://www.youtube.com/watch?v=o95Ns9XiIwk
+![The first Twine flowchart](twinery.png)
 
-http://www.slideshare.net/Nine_Lanterns/nine-lanterns16-ideasforscenariobasedelearning
+## License
 
-http://www.dashe.com/blog/scenario-based-learning-choose-your-own-learning-adventure
+Copyright released under the GNU Affero General Public License, version 3 or any later version, or the Apache License 2.0, at your choice. By Jim Salsman, December 2016. See [LICENSE-AGPL-3.0.txt](LICENSE-AGPL-3.0.txt) and [LICENSE-Apache-2.0.txt](LICENSE-Apache-2.0.txt).
 
-http://blog.cathy-moore.com/2011/07/sample-branching-scenario-cool-tool/
-
-http://www.maximumverbosity.net/twine/Entweedle/
-
-# Other references
-https://twitter.com/jsalsman/status/805850874996260864
-
-https://plus.google.com/u/0/+jsalsman/posts/EWQkVAKUvur
-
-https://en.wikipedia.org/wiki/List_of_wealthiest_families
+`site/vendor/` contains three.js (MIT) and the Overpass typeface (SIL Open Font License), with their own license files.
