@@ -147,7 +147,9 @@ function board() {
     try { const d = await api('board', 'POST', {}); state && Object.assign(state, d); if ($('#seat')) $('#seat').textContent = d.incremented ? `You are passenger number ${n0(d.counters.boarded.count)}.` : `You have already boarded. ${many(d.counters.boarded.count, 'person has', 'people have')} boarded in total.`; } catch (e) { if ($('#seat')) $('#seat').textContent = e.message; } };
   intro();
 }
-const baseList = () => h`<ul class="bases">${Sim.BASES.map((b) => h`<li><h3>${b.plan && `Plan ${b.plan}: `}${b.title}</h3><p>${b.id !== 'blank' && b.name + '. '}${b.stated}</p><div class="row"><a class="btn" href="#/edit/new?base=${b.id}">${b.id === 'blank' ? 'Open in the editor' : 'Fly it and change it'}</a>${b.pdf && h`<a href="${b.pdf}" rel="noopener">Read the PDF</a>`}</div></li>`)}</ul>`;
+const baseItem = (b) => h`<li><h3>${b.plan && `Plan ${b.plan}: `}${b.title}</h3><p>${b.id !== 'blank' && b.name + '. '}${b.stated}</p><div class="row"><a class="btn" href="#/edit/new?base=${b.id}">${b.id === 'blank' ? 'Open in the editor' : 'Fly it and change it'}</a>${b.pdf && h`<a href="${b.pdf}" rel="noopener">${b.link}</a>`}</div></li>`;
+const baseList = () => { const blank = Sim.baseOf('blank'), rest = Sim.BASES.filter((b) => b !== blank); // newest work about Titan first, then habitats and ships
+  return h`<h3 class="kind">About Titan</h3><ul class="bases">${rest.filter((b) => b.topic === 'titan').map(baseItem)}</ul><h3 class="kind">Habitats and ships</h3><ul class="bases">${rest.filter((b) => b.topic !== 'titan').map(baseItem)}</ul><h3 class="kind">From nothing</h3><ul class="bases">${baseItem(blank)}</ul>`; };
 
 // ---------------------------------------------------------------- plans
 async function plans() {
@@ -186,7 +188,7 @@ function diff(a, b) { // longest common subsequence, changed lines only
 
 // ---------------------------------------------------------------- editor
 async function edit(id, q) {
-  const isNew = id === 'new', slot = 'draft_' + (isNew ? (q.get('fork') ? 'fork' + q.get('fork') + (q.get('at') === null ? '' : 'at' + q.get('at')) : 'new') : id);
+  const isNew = id === 'new', slot = 'draft_' + (isNew ? (q.get('fork') ? 'fork' + q.get('fork') + (q.get('at') === null ? '' : 'at' + q.get('at')) : q.get('base') ? 'base_' + Sim.baseOf(q.get('base')).id : 'new') : id); // one draft for each starting point
   let f = { title: '', base: 'blank', summary: '', mods: '', risks: '', params: {}, path: null, scene: 'hub', mode: 'story', auto: { mods: '', risks: '' } }, parent = null;
   const at = q.get('at') === null ? null : Math.max(0, Math.floor(+q.get('at')) || 0);
   try {
@@ -197,7 +199,7 @@ async function edit(id, q) {
       } if (isNew) parent = d.id; else if (!d.mine) throw new Error('You can edit only your own plans. You can fork this one.'); }
     else if (q.get('base')) { f.base = Sim.baseOf(q.get('base')).id; f.params = { ...Sim.DEFAULTS, ...Sim.baseOf(f.base).set }; }
   } catch (e) { main.innerHTML = put(h`<div class="wrap page"><h1>This plan cannot be opened</h1><p style="margin-top:14px">${e.message}</p></div>`); return; }
-  const saved = store.get(slot), useSaved = saved && (!q.get('base') || saved.base === f.base || (saved.title + saved.summary + saved.mods + saved.risks).trim());
+  const saved = store.get(slot), useSaved = !!saved;
   const restored = useSaved && JSON.stringify(saved) !== JSON.stringify(f); if (useSaved) f = { ...f, ...saved };
   f.params = Sim.clean({ ...Sim.DEFAULTS, ...f.params }); if (!Story.SCENES[f.scene]) f.scene = 'hub'; if (f.base === 'blank' && !parent && !useSaved) f.mode = 'all';
   const groups = [...new Set(Object.values(Sim.SLIDERS).map((s) => s[5]))], est = store.get('estimate') || 0;
@@ -236,7 +238,7 @@ async function edit(id, q) {
     if ($('#skip')) $('#skip').onclick = () => { f.scene = 'hub'; told = null; keep(); tale(true); };
     if (focus) { $('#tale h2').focus({ preventScroll: true }); if ($('#tale').getBoundingClientRect().top < 0) $('#tale').scrollIntoView({ block: 'start' }); }
   }
-  const sync = () => { for (const k in Sim.SLIDERS) { $('#s-' + k).value = toR(k, P[k]); $('#o-' + k).textContent = amount(k, P[k]); } $('#prop').value = P.prop; for (const k in Sim.FIXES) $(`[data-fix=${k}]`).checked = P[k]; for (const k in Sim.TECH) $('#t-' + k).value = Sim.trlOf(P, k); const b = Sim.baseOf(f.base); $('#stated').innerHTML = put(b.stated && h`In the document: ${b.stated} Other settings are contest assumptions. <a href="${b.pdf}">Read the PDF</a>`); };
+  const sync = () => { for (const k in Sim.SLIDERS) { $('#s-' + k).value = toR(k, P[k]); $('#o-' + k).textContent = amount(k, P[k]); } $('#prop').value = P.prop; for (const k in Sim.FIXES) $(`[data-fix=${k}]`).checked = P[k]; for (const k in Sim.TECH) $('#t-' + k).value = Sim.trlOf(P, k); const b = Sim.baseOf(f.base); $('#stated').innerHTML = put(b.stated && h`In the document: ${b.stated} Other settings are contest assumptions. <a href="${b.pdf}" rel="noopener">${b.link}</a>`); };
   const keep = () => store.set(slot, f), calc = () => { clearTimeout(due); due = setTimeout(() => { if ($('#out')) { const open = $$('#out details').map((d) => d.open); outcome($('#out'), P, est); $$('#out details').forEach((d, i) => { d.open = open[i]; }); } }, 60); };
   const change = () => { Object.assign(P, Sim.clean(P)); sync(); keep(); calc(); };
   $$('[data-k]').forEach((r) => { r.oninput = () => { P[r.dataset.k] = fromR(r.dataset.k, r.value); change(); }; }); $$('[data-fix]').forEach((c) => { c.onchange = () => { P[c.dataset.fix] = c.checked; change(); }; });
@@ -295,7 +297,7 @@ async function rules() { await loadState(); const w = state.settings.weights, t 
     <section><h2>Leaderboard score</h2><p>This score never affects a grant. Every plan gets a score from 0 to 100 from three parts. A part counts only after it has been used on at least one plan.</p><table style="max-width:68ch"><tr><th>Reviewers<td>${s(w.judges)}<td>Invited reviewers mark survival, engineering, living conditions and cost from 0 to 10.<tr><th>Comparisons<td>${s(w.elo)}<td>People see two plans and choose one. An Elo rating records the results.<tr><th>Votes<td>${s(w.votes)}<td>One vote for each name on each plan. The plan with the most votes gets full marks here.</table><p style="margin-top:14px">You cannot vote for, compare or review your own plan.</p></section>
     <section><h2>Grants</h2><p>A separate panel decides each grant round. Votes and ratings have no part in it, every judge must mark every entry, conflicts are public, ties are settled by the marks, and two officers must approve each important step. <a href="#/grants">See the grants and the money</a></p></section>
     <section><h2>The story in the editor</h2><p>When you change an existing plan, the editor plays the voyage as a branching story. The scenes come from the weak points of that plan. Your decisions change its settings, become part of the written plan, and are saved with it, so another person can fork your plan from any one of them.</p></section>
-    <section><h2>What the simulation is</h2><p>It is a simple model that runs one mission year by year, 200 times, with random accidents. Titan's gravity, temperature and pressure, and the cosmic ray dose, are measured values. Accident rates, prices, masses and technology levels are assumptions made for this contest. The result does not change a plan's score; it gives people something to argue with. <a href="sim.js">Read the code</a></p></section>
+    <section><h2>What the simulation is</h2><p>It is a simple model that runs one mission year by year, 200 times, with random accidents. Titan's gravity, temperature and pressure, and the cosmic ray dose, are measured values. Accident rates, prices, masses and technology levels are assumptions made for this contest. The radiation shield formula is fitted to one published design (Janhunen, 2020). The result does not change a plan's score; it gives people something to argue with. <a href="sim.js">Read the code</a></p></section>
     <section><h2>What the site keeps</h2><p>It keeps your public name, a hash of your key, your email address if you gave one, and what you submit. A cookie stops a browser from counting a shift twice. A salted hash of your network address limits abuse. There are no trackers. The <a href="/privacy">privacy policy</a> has the details.</p></section>
     <section><h2>Licenses</h2><p>Your text is released under the AGPL-3.0-or-later or Apache-2.0, like the <a href="https://github.com/ColonizeTitan/contest">original contest</a>. The base documents belong to their authors, so this site links to them.</p></section></div>`); }
 

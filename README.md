@@ -16,7 +16,7 @@ Visitors walk and fly around a shared settlement on Titan, change a colony plan 
 | `site/story.js` | The branching story in the plan editor |
 | `site/grants.js`, `site/app.js`, `site/town.js` | The grant screens, the other screens, and the 3D settlement |
 | `schema.sql` | The database tables (Cloudflare D1). It is safe to run more than once. |
-| `PDFs/` | The documents that the plans start from. The site links to these files, so do not move or rename them. |
+| `PDFs/` | Eight of the documents that the plans start from. The site shows these files from the `master` branch at `https://colonizetitan.org/PDFs/`, so do not move or rename them. |
 | `old/` | The original Twine prototype from 2016, and a shorter version of the Carroll paper |
 
 ## Run it on your computer
@@ -47,16 +47,26 @@ The site can record donations, panel judging, awards and escrow milestones. It n
 
 ## Starting documents
 
-* [Benton et al. (2012)](PDFs/Benton2012.pdf)
-* [Sorensen (2005)](PDFs/Sorensen2005.pdf)
-* [Ashmore et al. (2001), Clarke Station](PDFs/ClarkeStation2001.pdf)
-* [Carroll (2010)](PDFs/Carroll2010.pdf)
-* [Longman and Skelton (2013)](PDFs/Longman2013.pdf)
-* [Hall (2016)](PDFs/Hall2016.pdf)
-* [Summerford (2012)](PDFs/Colonized_Interstellar_Vessel.pdf)
-* [Armstrong, editor (2017), Star Ark](PDFs/Armstrong2017.pdf)
+About Titan:
 
-These files belong to their copyright owners, and the licenses below do not cover them. See [PDFs/README.txt](PDFs/README.txt).
+* [Nixon, Lu and Ruliffson (2026), Titan's Resources and their Utilization](https://arxiv.org/abs/2606.06608) (preprint)
+* [Oleson, Landis, Lorenz et al. (2022), Titan In-Situ Resource Utilization Sample Return](https://ntrs.nasa.gov/citations/20220016292) (NASA)
+* [Gajeri, Aime and Kezerashvili (2020), A Titan mission using the Direct Fusion Drive](https://arxiv.org/abs/2009.12621)
+
+Habitats and ships:
+
+* [Benton et al. (2012)](https://colonizetitan.org/PDFs/Benton2012.pdf)
+* [Sorensen (2005)](https://colonizetitan.org/PDFs/Sorensen2005.pdf)
+* [Ashmore et al. (2001), Clarke Station](https://colonizetitan.org/PDFs/ClarkeStation2001.pdf)
+* [Carroll (2010)](https://colonizetitan.org/PDFs/Carroll2010.pdf)
+* [Longman and Skelton (2014)](https://colonizetitan.org/PDFs/Longman2013.pdf)
+* [Hall (2016)](https://colonizetitan.org/PDFs/Hall2016.pdf)
+* [Summerford (2012)](https://colonizetitan.org/PDFs/Colonized_Interstellar_Vessel.pdf)
+* [Armstrong, editor (2017), Star Ark](https://colonizetitan.org/PDFs/Armstrong2017.pdf)
+* [Janhunen (2020), Shielded Dumbbell L5 Settlement](https://arxiv.org/abs/2004.02241)
+* [Infelise et al. (2025), Chrysalis](https://www.canva.com/design/DAGmr3ubC8E/LHHAeeAIGGQe_TkZVs-PXA/view), winner of the [Project Hyperion](https://www.projecthyperion.org/) contest
+
+The files in `PDFs/` belong to their copyright owners, and the licenses below do not cover them. See [PDFs/README.txt](PDFs/README.txt). The newer papers are links to their publishers.
 
 ## To do
 

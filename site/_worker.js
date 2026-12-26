@@ -938,10 +938,29 @@ async function api(req, env, url) {
   }
 }
 
+// ---------------------------------------------------------------- PDFs
+// The documents stay in the GitHub repository. GitHub's raw address marks them as downloads, so this passes them on
+// with the type that lets a browser show them. Only these names work.
+const PDFS = new Set(['Armstrong2017', 'Benton2012', 'Carroll2010', 'ClarkeStation2001', 'Colonized_Interstellar_Vessel', 'Hall2016', 'Longman2013', 'Sorensen2005']);
+const PDF_SOURCE = 'https://raw.githubusercontent.com/ColonizeTitan/contest/master/PDFs/';
+async function pdf(req, url) {
+  const name = (/^\/PDFs\/([A-Za-z0-9_]+)\.pdf$/.exec(url.pathname) || [])[1];
+  if (!PDFS.has(name)) return new Response('There is no such document.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY } });
+  if (!['GET', 'HEAD'].includes(req.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  const ask = new Headers({ 'Accept-Encoding': 'identity' }); // viewers read long files in parts
+  for (const k of ['Range', 'If-Range', 'If-None-Match']) if (req.headers.get(k)) ask.set(k, req.headers.get(k));
+  const from = await fetch(`${PDF_SOURCE}${name}.pdf`, { method: req.method, headers: ask, cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } } }).catch(() => null);
+  if (!from || ![200, 206, 304, 416].includes(from.status)) return Response.redirect(`${PDF_SOURCE}${name}.pdf`, 302); // at worst, the download still works
+  const headers = new Headers({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}.pdf"`, 'Cache-Control': 'public, max-age=86400', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' });
+  for (const k of ['Content-Length', 'Content-Range', 'ETag']) if (from.headers.get(k)) headers.set(k, from.headers.get(k));
+  return new Response(from.body, { status: from.status, headers });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) return api(req, env, url);
+    if (url.pathname.startsWith('/PDFs/')) return pdf(req, url);
     const res = await env.ASSETS.fetch(req);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY)) out.headers.set(k, v);

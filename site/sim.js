@@ -8,6 +8,7 @@ export const FACTS = {
   pressureBar: 1.47,     // surface pressure (Huygens, 2005)
   gcrSvPerYear: 0.67,    // deep-space cosmic ray dose, 1.84 mSv/day in cruise (Zeitlin et al. 2013)
   careerLimitSv: 0.6,    // NASA-STD-3001 career limit
+  shieldLength: 257,     // g/cm2 for a dose 1/e as large: fitted to Janhunen (2020), 904 g/cm2 for 20 mSv a year
   deathPerSv: 0.05,      // about 5% added lifetime fatal cancer risk per Sv (ICRP 103)
 };
 
@@ -24,7 +25,7 @@ export const SLIDERS = {
   transit:   ['Travel time', 2, 9, 0.5, 'years', 'Voyage', 'Each propulsion type has a shortest time. A faster trip needs more propellant.'],
   spinG:     ['Artificial gravity', 0, 1.2, 0.01, 'g', 'Voyage', 'Titan itself gives 0.138 g.'],
   radius:    ['Spin radius', 5, 1000, 1, 'm', 'Voyage', 'A short radius needs a fast spin. Most people are comfortable at 2 rpm or less.'],
-  shield:    ['Radiation shield', 0, 500, 5, 'g/cm²', 'Voyage', 'Water or equivalent mass around the cabin.'],
+  shield:    ['Radiation shield', 0, 1000, 5, 'g/cm²', 'Voyage', 'Water or equivalent mass around the cabin. 100 g/cm² is one tonne on each square meter.'],
   closure:   ['Water and air recycled', 50, 99, 1, '%', 'Life support', ''],
   reserve:   ['Food reserve at landing', 3, 72, 1, 'months', 'Life support', ''],
   garden:    ['Greenhouse per person', 0, 60, 1, 'm²', 'Life support', 'About 40 m² feeds one person if there is power for the lamps.'],
@@ -58,24 +59,35 @@ export const FIXES = {
 }; // [name, tonnes for 24 people]; reactor2 and hull2 scale with the design
 
 // Presets. "stated" facts come from each document; the rest are contest assumptions.
-const REPO = 'https://github.com/ColonizeTitan/contest/blob/master/PDFs/';
+// The worker passes these files on from the GitHub repository, so that browsers show them. Newer papers stay with their publishers.
+const PDFS = '/PDFs/';
 export const BASES = [
-  { id: 'benton2012', plan: 'A', name: 'Benton et al. (2012)', title: 'Modular vehicle with a magnetic shield', pdf: REPO + 'Benton2012.pdf',
+  { id: 'benton2012', plan: 'A', name: 'Benton et al. (2012)', title: 'Modular vehicle with a magnetic shield', pdf: PDFS + 'Benton2012.pdf', link: 'Read the PDF (4.0 MB)',
     stated: 'Crew of 4; about 3.4 rpm for 0.38 g; designed for Mars.', set: { prop: 'chem', crew: 4, transit: 6.5, spinG: 0.38, radius: 29, shield: 30, garden: 10, power: 10, reserve: 48, resupply: 3 } },
-  { id: 'sorensen2005', plan: 'B', name: 'Sorensen (2005)', title: 'Tethered spinning station', pdf: REPO + 'Sorensen2005.pdf',
+  { id: 'sorensen2005', plan: 'B', name: 'Sorensen (2005)', title: 'Tethered spinning station', pdf: PDFS + 'Sorensen2005.pdf', link: 'Read the PDF (1.1 MB)',
     stated: '1 g at 4 rpm on a 55.9 m arm; designed for low Earth orbit.', set: { prop: 'ntr', crew: 8, transit: 5, spinG: 1, radius: 56, shield: 40, garden: 20 } },
-  { id: 'clarke2001', plan: 'C', name: 'Ashmore et al. (2001)', title: 'Clarke Station', pdf: REPO + 'ClarkeStation2001.pdf',
+  { id: 'clarke2001', plan: 'C', name: 'Ashmore et al. (2001)', title: 'Clarke Station', pdf: PDFS + 'ClarkeStation2001.pdf', link: 'Read the PDF (0.3 MB)',
     stated: 'Crew of 8; radius 68.4 m; up to 1.2 g at 4 rpm; designed for Earth-Moon L1.', set: { prop: 'nep', crew: 8, transit: 5, spinG: 1.2, radius: 68, shield: 50, garden: 25 } },
-  { id: 'carroll2010', name: 'Carroll (2010)', title: 'Long, slow dumbbell', pdf: REPO + 'Carroll2010.pdf',
+  { id: 'carroll2010', name: 'Carroll (2010)', title: 'Long, slow dumbbell', pdf: PDFS + 'Carroll2010.pdf', link: 'Read the PDF (0.9 MB)',
     stated: 'A 760 m facility at 0.8 rpm, with Mars gravity at one end; designed for low Earth orbit.', set: { prop: 'nep', crew: 16, transit: 4.5, spinG: 0.38, radius: 531, shield: 50 } },
-  { id: 'longman2013', name: 'Longman and Skelton (2013)', title: 'Tensegrity torus that grows', pdf: REPO + 'Longman2013.pdf',
+  { id: 'longman2013', name: 'Longman and Skelton (2014)', title: 'Tensegrity torus that grows', pdf: PDFS + 'Longman2013.pdf', link: 'Read the PDF (21.0 MB)',
     stated: 'Starts at 10 m radius and 1/3 g for 10 people, with water shielding, and then grows.', set: { prop: 'nep', crew: 10, transit: 5, spinG: 0.33, radius: 10, shield: 250, garden: 40, power: 18, arrivals: 60, resupply: 3 } },
-  { id: 'hall2016', name: 'Hall (2016)', title: 'Artificial gravity in theory and practice', pdf: REPO + 'Hall2016.pdf',
+  { id: 'hall2016', name: 'Hall (2016)', title: 'Artificial gravity in theory and practice', pdf: PDFS + 'Hall2016.pdf', link: 'Read the PDF (3.6 MB)',
     stated: 'A review: 1 g at 3 rpm needs a 99.4 m radius.', set: { prop: 'nep', crew: 40, transit: 4, spinG: 1, radius: 100, shield: 80, garden: 40, power: 18 } },
-  { id: 'summerford2012', name: 'Summerford (2012)', title: 'Colonized interstellar vessel', pdf: REPO + 'Colonized_Interstellar_Vessel.pdf',
+  { id: 'summerford2012', name: 'Summerford (2012)', title: 'Colonized interstellar vessel', pdf: PDFS + 'Colonized_Interstellar_Vessel.pdf', link: 'Read the PDF (9.1 MB)',
     stated: '10,000 people; 1 g at about 1.5 rpm on a 400 m radius.', set: { prop: 'fusion', crew: 10000, transit: 3, spinG: 1, radius: 400, shield: 450, closure: 98, garden: 45, power: 20, spares: 20, resupply: 8, arrivals: 10, births: 12 } },
-  { id: 'armstrong2017', name: 'Armstrong, editor (2017)', title: 'Star Ark, a living spaceship', pdf: REPO + 'Armstrong2017.pdf',
+  { id: 'armstrong2017', name: 'Armstrong, editor (2017)', title: 'Star Ark, a living spaceship', pdf: PDFS + 'Armstrong2017.pdf', link: 'Read the PDF (18.7 MB)',
     stated: 'A book of essays on self-sustaining habitats; it gives no single vehicle design.', set: { prop: 'fusion', crew: 150, transit: 4, spinG: 0.9, radius: 200, shield: 200, closure: 99, garden: 55, power: 24, resupply: 0, arrivals: 0, births: 10 } },
+  { id: 'nixon2026', topic: 'titan', name: 'Nixon, Lu and Ruliffson (2026)', title: 'Living off Titan', pdf: 'https://arxiv.org/pdf/2606.06608', link: 'Read the paper on arXiv',
+    stated: 'An inventory of what Titan offers: fuel, water, air, plastics and food. Power must be nuclear, and metals must come from elsewhere. It gives no single vehicle design.', set: { prop: 'ntr', crew: 24, transit: 5, spinG: 0.38, radius: 90, shield: 150, garden: 45, power: 20, spares: 25, reserve: 24, resupply: 3, arrivals: 40 } },
+  { id: 'oleson2022', topic: 'titan', name: 'Oleson, Landis, Lorenz et al. (2022)', title: 'Rocket fuel from Titan', pdf: 'https://ntrs.nasa.gov/api/citations/20220016292/downloads/TM-20220016292.pdf', link: 'Read the NASA report',
+    stated: 'A robotic mission: a 7-year trip, then about 3,000 kg of methane and oxygen made on Titan in less than 3 years with 1 kW, for the flight home.', set: { prop: 'chem', crew: 6, transit: 7, spinG: 0.38, radius: 60, shield: 200, garden: 40, power: 16, reserve: 60, resupply: 4, lander2: true, trl_ice: 5 } },
+  { id: 'gajeri2020', topic: 'titan', name: 'Gajeri, Aime and Kezerashvili (2020)', title: 'Fusion engine to Titan', pdf: 'https://arxiv.org/pdf/2009.12621', link: 'Read the paper on arXiv',
+    stated: 'A robotic mission: a 2 MW fusion engine reaches Titan in 2.6 years with 1,800 kg of payload, or in less than 2 years with 1,000 kg.', set: { prop: 'fusion', crew: 12, transit: 2.5, spinG: 0.38, radius: 60, shield: 60, garden: 40, power: 25, resupply: 2 } },
+  { id: 'janhunen2020', name: 'Janhunen (2020)', title: 'Shielded dumbbell colony', pdf: 'https://arxiv.org/pdf/2004.02241', link: 'Read the paper on arXiv',
+    stated: '200 people; 1 g at 2 rpm on a 230 m radius; about 9 tonnes of shield on each square meter; 16 kW for each person; designed for Earth-Moon L5.', set: { prop: 'nep', crew: 200, transit: 5, spinG: 1, radius: 230, shield: 905, garden: 53, power: 16, closure: 97, resupply: 4 } },
+  { id: 'chrysalis2025', name: 'Infelise et al. (2025)', title: 'Chrysalis, a generation ship', pdf: 'https://www.canva.com/design/DAGmr3ubC8E/LHHAeeAIGGQe_TkZVs-PXA/view', link: 'Open the design on Canva',
+    stated: 'Winner of the Project Hyperion contest: about 1,000 people, give or take 500, on a 58 km fusion ship that travels for about 400 years.', set: { prop: 'fusion', crew: 1000, transit: 3, spinG: 0.9, radius: 1000, shield: 400, closure: 99, garden: 55, power: 24, spares: 20, resupply: 0, arrivals: 0, births: 12 } },
   { id: 'blank', name: 'Blank plan', title: 'Start with the default settings', pdf: null, stated: '', set: {} },
 ];
 export const baseOf = (id) => BASES.find((b) => b.id === id) || BASES[BASES.length - 1];
@@ -91,7 +103,7 @@ export function clean(p) { // saved settings are untrusted: clamp every value
   return o;
 }
 export const rpm = (g, r) => Math.sqrt(g * 9.80665 / r) * 60 / (2 * Math.PI);
-export const doseRate = (shield) => FACTS.gcrSvPerYear * Math.exp(-shield / 200); // attenuation length assumed
+export const doseRate = (shield) => FACTS.gcrSvPerYear * Math.exp(-shield / FACTS.shieldLength); // one exponential: only a rough guide for thin shields
 
 export function rng(seed) { // mulberry32
   let a = seed >>> 0;

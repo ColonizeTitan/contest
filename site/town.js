@@ -122,7 +122,7 @@ export function createTown(box, opts) {
     saturn.position.set(-62, 22, -95); saturn.rotation.z = 0.35; space.add(saturn); }
   function setShip(p, spin) {
     ring.traverse((o) => o.geometry && o.geometry.dispose()); ring.clear(); shipRpm = spin;
-    const R = 5 + 5 * Math.log10(p.radius / 5) / Math.log10(200), thick = 0.55 + p.shield / 500 * 0.75, hull = mat(0xe9e2f2), dark = mat(0x5d4b77);
+    const R = 5 + 5 * Math.log10(p.radius / 5) / Math.log10(200), thick = 0.55 + p.shield / 1000 * 1.1, hull = mat(0xe9e2f2), dark = mat(0x5d4b77);
     const hub = mesh(new T.CylinderGeometry(0.8, 0.8, 5, 16), dark); hub.rotation.x = Math.PI / 2; ring.add(hub);
     if (p.crew >= 30) { ring.add(mesh(new T.TorusGeometry(R, thick, 12, 64), hull)); for (let i = 0; i < 24; i++) { const a = i * 0.2618; ring.add(mesh(new T.SphereGeometry(0.16, 6, 5), lit, Math.cos(a) * (R - thick * 0.8), Math.sin(a) * (R - thick * 0.8), thick * 0.65)); } }
     const arms = p.crew >= 30 ? 4 : 2;

@@ -47,3 +47,4 @@ label { font-weight: 700; } .field { margin: 0 0 18px; max-width: 68ch; } .field
 .state { display: inline-block; font-weight: 700; font-size: 0.88rem; padding: 3px 9px 1px; border-radius: 3px; background: var(--band); } .state.on { background: var(--sign); color: var(--sign-ink); } .item { border-top: 1px solid var(--rule); padding: 18px 0; } .item h3 { margin-bottom: 4px; } .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 18px; } .boxes > .box { margin-bottom: 20px; } .check span { font-weight: 500; } .check { align-items: flex-start; }
 .rules { max-width: 76ch; padding-left: 24px; } .rules > li { margin-bottom: 11px; } .rules ul { padding-left: 20px; margin-top: 6px; } .bar nav a { padding-inline: 10px; }
 #vr, .prose, td { overflow-wrap: anywhere; }
+.kind { margin: 30px 0 10px; color: var(--soft); font-size: 1.05rem; }
