@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://colonizetitan.org/sitemap.xml

@@ -1,0 +1,5 @@
+Titan Colonization Plan Contest
+Site code: GNU Affero General Public License, version 3 or any later version, or the Apache License 2.0, at your option,
+as for https://github.com/ColonizeTitan/contest (Jim Salsman, 2016). The NavComms story text comes from that repository.
+https://www.gnu.org/licenses/agpl-3.0.html  https://www.apache.org/licenses/LICENSE-2.0
+vendor/three.js: MIT (vendor/three-LICENSE.txt). vendor/overpass: SIL Open Font License (vendor/overpass-LICENSE.txt).
