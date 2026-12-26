@@ -1,6 +1,7 @@
 @font-face { font-family: Overpass; src: url(vendor/overpass-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 :root { color-scheme: light dark; --page: #f3f0f8; --panel: #fff; --ink: #261c3a; --soft: #5f5475; --rule: #cfc6de; --act: #4b2e83; --act-ink: #fff; --band: #d9cff0; --sign: #ffc24d; --sign-ink: #261c3a; --bad: #a3271c; --good: #1f6b45; }
-@media (prefers-color-scheme: dark) { :root { --page: #1a1329; --panel: #241b38; --ink: #efeaf7; --soft: #b5aaca; --rule: #46395f; --act: #bda3f2; --act-ink: #1a1329; --band: #4a3a70; --bad: #ff9c8f; --good: #7fd6a8; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --page: #1a1329; --panel: #241b38; --ink: #efeaf7; --soft: #b5aaca; --rule: #46395f; --act: #bda3f2; --act-ink: #1a1329; --band: #4a3a70; --bad: #ff9c8f; --good: #7fd6a8; } }
+:root[data-theme=dark] { color-scheme: dark; --page: #1a1329; --panel: #241b38; --ink: #efeaf7; --soft: #b5aaca; --rule: #46395f; --act: #bda3f2; --act-ink: #1a1329; --band: #4a3a70; --bad: #ff9c8f; --good: #7fd6a8; } :root[data-theme=light] { color-scheme: light; }
 * { box-sizing: border-box; } [hidden] { display: none !important; }
 html { scroll-padding-top: 70px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 400 17px/1.55 Overpass, 'Segoe UI', sans-serif; }
@@ -49,3 +50,4 @@ label { font-weight: 700; } .field { margin: 0 0 18px; max-width: 68ch; } .field
 #vr, .prose, td { overflow-wrap: anywhere; }
 .kind { margin: 30px 0 10px; color: var(--soft); font-size: 1.05rem; }
 .intro { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 40px; } .intro .kind { margin-top: 20px; } .intro ul { list-style: none; margin: 0; padding: 0; } .intro li + li { margin-top: 14px; } #new { scroll-margin-top: 72px; } #new h2:focus { outline: none; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; margin: 0 0 12px; } .top h2 { margin: 0; } .seg.pill { border-radius: 999px; margin: 0; } .seg.pill button { padding: 6px 14px; font-size: 0.92rem; } .seg.pill button:focus-visible { outline-offset: -5px; } .seg.pill [aria-pressed=true]:focus-visible { outline-color: var(--act-ink); }
