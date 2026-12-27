@@ -15,6 +15,8 @@ Visitors walk and fly around a shared settlement on Titan, change a colony plan 
 | `site/sim.js` | The mission simulation and the budget generator, with their assumptions |
 | `site/story.js` | The branching story in the plan editor |
 | `site/grants.js`, `site/app.js`, `site/town.js` | The grant screens, the other screens, and the 3D settlement |
+| `site/models.js` | The shapes in the 3D settlement: people, robots, buildings, tools and the transit ship |
+| `site/vehicles/` | Pictures of the vehicles in the starting documents. They were made for this site, and are not figures from the documents. |
 | `schema.sql` | The database tables (Cloudflare D1). It is safe to run more than once. |
 | `PDFs/` | Eight of the documents that the plans start from. The site shows these files from the `master` branch at `https://colonizetitan.org/PDFs/`, so do not move or rename them. |
 | `old/` | The original Twine prototype from 2016, and a shorter version of the Carroll paper |
