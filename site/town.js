@@ -92,26 +92,30 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     const lake = new T.Mesh(new T.PlaneGeometry(160, 320), new T.MeshStandardMaterial({ color: 0x1d2440, roughness: 0.18, metalness: 0.5 }));
     lake.rotation.x = -Math.PI / 2; lake.position.set(118, -0.35, 0); land.add(lake);
     const rock = new T.InstancedMesh(new T.IcosahedronGeometry(0.5, 2), new T.MeshLambertMaterial(), 260), o = new T.Object3D(), tone = new T.Color();
-    for (let i = 0; i < 260; i++) { // rounded ice cobbles, as in the Huygens landing picture
-      const a = i * 2.399, r = 12 + 62 * Math.sqrt(i / 260), x = Math.cos(a) * r, z = Math.sin(a) * r, s = built.some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 5) || onPath(x, z) ? 0 : 0.25 + ((i * 7919) % 100) / 130;
-      const rx = x > 40 ? 80-x : x;
-      o.position.set(rx, height(rx,z) + 0.05, z);
-      if (playable && s > .65 && Math.hypot(rx,z) < 46) {
-        world.add([{ x:rx, z, c:1, s:0, w:0, d:0, radius:s*.6, top:o.position.y+s*.35 }]);
+    // Seeded, so every visitor sees and walks around the same rocks. An even spiral or grid shows up as rows.
+    let seed = 1655;
+    const random = () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
+    const scatter = (near, far) => { const a = random() * 2 * Math.PI, r = Math.sqrt(near * near + random() * (far * far - near * near)); return [Math.cos(a) * r, Math.sin(a) * r]; };
+    const keepClear = [...built, ...Object.values(JOBS).map((j) => j.door), [-17, 24], [-8.5, 17.5]]; // buildings, supply racks, lander, rover
+    for (let i = 0; i < rock.count; i++) { // rounded ice cobbles, as in the Huygens landing picture
+      let x, z; do [x, z] = scatter(12, 74); while (x > 40 || onPath(x, z) || keepClear.some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 5));
+      const s = 0.22 + 0.8 * random() ** 1.6;
+      o.position.set(x, height(x, z) + 0.05, z);
+      if (playable && s > .65 && Math.hypot(x, z) < 46) {
+        world.add([{ x, z, c:1, s:0, w:0, d:0, radius:s*.6, top:o.position.y+s*.35 }]);
       }
-      o.scale.set(s * 1.4, s * 0.7, s); o.rotation.y = a; o.updateMatrix(); rock.setMatrixAt(i, o.matrix); rock.setColorAt(i, tone.set(i % 9 ? 0xb87a59 : 0xc5cfde).multiplyScalar(0.78 + ((i * 5231) % 100) / 220));
+      o.scale.set(s * 1.4, s * 0.7, s); o.rotation.y = random() * 2 * Math.PI; o.updateMatrix(); rock.setMatrixAt(i, o.matrix); rock.setColorAt(i, tone.set(random() < 1 / 9 ? 0xc5cfde : 0xb87a59).multiplyScalar(0.78 + 0.45 * random()));
     }
     rock.castShadow = true; land.add(rock);
     // Small angular ice fragments alongside the main tracks.
     const chips = new T.InstancedMesh(new T.IcosahedronGeometry(.5,0), rock.material,800);
     for (let i=0; i<chips.count; i++) {
-      const a = i * 2.399, r = 2+Math.sqrt(i/chips.count)*31;
-      const x = r*Math.cos(a), z = r*Math.sin(a);
-      const s = .035 + .22*Math.pow(.5+.5*Math.sin(i*73),4);
-      o.position.set(x,0,z); o.rotation.set(a,a*.2,0);
+      const [x, z] = scatter(2, 33), a = random() * 2 * Math.PI;
+      const s = .035 + .22*Math.pow(.5+.5*Math.sin(random()*2*Math.PI),4);
+      o.position.set(x,0,z); o.rotation.set(random()*2*Math.PI,a,0);
       o.scale.set(s*1.45,s*.9,s); o.updateMatrix();
       chips.setMatrixAt(i,o.matrix);
-      chips.setColorAt(i,tone.set(0x914c39).multiplyScalar(.6+(i%13)*.12));
+      chips.setColorAt(i,tone.set(0x914c39).multiplyScalar(.6+random()*1.44));
     }
     chips.castShadow = true; land.add(chips);
   }
