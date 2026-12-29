@@ -4,28 +4,36 @@ Cloudflare Pages accepts the contents of `site/` directly. No compilation or ZIP
 is required. Only create a ZIP for a requested archive or manual dashboard upload.
 Run commands from the repository root.
 
-## Open a pull request and wait for review
+## Normal workflow from pull request to production
 
-Never push directly to `main`, including for documentation changes. Push a
-feature branch and open a non-draft pull request against `main`. Branch
-pushes are for review and must not trigger a deployment.
+For every change, including documentation, follow the full process through
+merge and production deployment unless the user specifies a different scope
+such as a draft, PR only, or preview. Never push directly to `main` or
+deploy a feature branch to production.
 
-1. Test locally, inspect the diff, and push only the intended commits. Link
-   the PR and describe the behavior changes and tests.
-2. After opening the PR and after each new push, check GitHub for automatic
-   reviews, comments, and checks on the latest head SHA. If an automatic
-   review does not start, request one with `@codex review` in a PR comment.
-3. Wait for review to finish before merging or deploying. Read the feedback,
-   address actionable findings, retest, and obtain review of any new commits.
-   Passing tests, a pending reaction, and silence do not count as review.
-   If review is missing or outstanding issues remain, keep the PR open,
-   report the status and findings, and leave the deployment unchanged.
-4. Merge through GitHub only when authorized, review is complete, and
-   required checks pass. Verify the reviewed head SHA before merging.
+1. Test locally, inspect the diff, and push the intended commits to a feature
+   branch. Open a non-draft PR against `main` describing the change and tests.
+2. Watch the PR for automatic review, comments, and checks. Confirm the review
+   covers the latest head SHA. If no review starts, post `@codex review` as a
+   top-level PR comment. Keep watching until the review finishes. Silence,
+   a pending reaction, and passing tests do not count as a completed review.
+3. Read the findings and address them as needed. Test the fixes, push them
+   to the same branch, and explain how each finding was handled. Resolve
+   addressed threads. If a finding does not apply, explain why on the PR.
+4. After each round of fixes, post a new top-level PR comment containing
+   `@codex review` to request another review. A commit message does not
+   substitute for the comment. Repeat steps 2–4 until the latest revision
+   has a completed review and no outstanding actionable findings.
+5. Confirm required checks and approvals are satisfied. Merge through GitHub
+   using the reviewed head SHA as the expected head. If the head changes,
+   return to step 2. After the merge, deploy and verify production as below.
+
+If review, checks, or approvals are blocked, keep the PR open, report the
+blocker and any outstanding findings, and leave production unchanged.
 
 ## Keep GitHub and Cloudflare Pages in sync
 
-For an authorized production release, fetch `origin/main` after the merge.
+For production, fetch `origin/main` after the merge.
 Verify the PR is included, test the clean checkout of the merged revision,
 and deploy from that exact SHA. For a requested preview, use the reviewed
 PR head. Record the previous deployment for rollback before publishing.
@@ -36,7 +44,7 @@ Report the PR, review status, GitHub commit, and deployment URL.
 
 ## Before deployment
 
-- Deploy only when the user requests it. Clarify the target if ambiguous.
+- Use production for the normal workflow. Clarify the target if ambiguous.
 - Review `git status --short --ignored --untracked-files=all -- site/` and the
   changes to be released. Wrangler uploads the local directory, including files
   outside Git. Keep secrets, test output and local configuration out of it.
