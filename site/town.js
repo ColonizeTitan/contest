@@ -1,19 +1,32 @@
 // The 3D settlement and the transit ship. One instance per visible view.
 import * as T from './vendor/three.js';
-import { titanSky, ridges } from './sky.js?v=10';
+import { titanSky, ridges } from './sky.js?v=11';
 import { drive, navigation, route, solids } from './navigation.js?v=13';
 import * as M from './models.js?v=13';
 
 import { tanks } from './methane.js';
 
+// at: the first building. door: the end of its path. from: where the goods wait.
 export const JOBS = {
-  homes:   { name: 'Homes',         verb: 'Raise a dome',       item: 'panels',         at: [-15, -8],  door: [-8, -4],  color: 0xe9e2f2 },
-  food:    { name: 'Greenhouse',    verb: 'Plant a bed',        item: 'seed cases',     at: [-25, 9],   door: [-17, 9],   color: 0xd98be0 },
-  power:   { name: 'Reactor',       verb: 'Service the reactor', item: 'fuel rods',     at: [25, -17],  door: [19, -12],  color: 0xf4d06f },
-  ice:     { name: 'Ice works',     verb: 'Haul ice',           item: 'ice blocks',     at: [19, 9],    door: [14, 6],    color: 0xbfe3f2 },
-  fuel:    { name: 'Methane plant', verb: 'Fill the tanks',     item: 'valves',         at: [6, -26],   door: [5, -18],   color: 0x86a8d8 },
-  science: { name: 'Science mast',  verb: 'Catch air samples',  item: 'sample balloons', at: [-12, -27], door: [-9, -21], color: 0x9fd8b5, fly: true },
+  homes:   { name: 'Homes',         verb: 'Raise a dome',       item: 'panels',         at: [-15, -8],  door: [-8, -4],  color: 0xe9e2f2, from: 'lander', put: 'Set the panels on the next foundation' },
+  food:    { name: 'Greenhouse',    verb: 'Plant a bed',        item: 'seed cases',     at: [-25, 9],   door: [-17, 9],   color: 0xd98be0, from: 'lander', put: 'Set the cases on the next beds' },
+  power:   { name: 'Reactor',       verb: 'Service the reactor', item: 'fuel rods',     at: [25, -17],  door: [19, -12],  color: 0xf4d06f, from: 'lander', put: 'Load the rods between the radiators' },
+  ice:     { name: 'Ice works',     verb: 'Haul ice',           item: 'ice blocks',     at: [19, 9],    door: [14, 6],    color: 0xbfe3f2, from: 'shore', put: 'Stack the ice by the melter' },
+  fuel:    { name: 'Methane plant', verb: 'Fill the tanks',     item: 'valves',         at: [6, -26],   door: [5, -18],   color: 0x86a8d8, from: 'rover', put: 'Fit the valves on the lake line' },
+  science: { name: 'Science mast',  verb: 'Catch air samples',  item: 'sample balloons', at: [-12, -27], door: [-9, -21], color: 0x9fd8b5, fly: true, from: 'air', put: 'Tie the balloons down at the mast' },
 };
+const SOURCES = { lander: ['at the lander', -13.1, 18.4, .82, .58], rover: ['at the rover', -4.6, 14.4, .6, -.8], shore: ['at the lake shore', 34.5, 1, 0, 1], air: ['in the air', -7, -18] };
+// Where each of a shift's four goods belongs: [x, y, z, turn, scale, where to stand (x, z)], in metres.
+// Domes and greenhouses go up on the next free foundation. The other jobs supply the first building of their kind.
+export function slots(id, [x, z], full = false) {
+  // In a full settlement they are spares for the first building, on the side that no neighbor blocks.
+  if (id === 'homes') return (full ? [-40, -20, 50, 64] : [45, 135, 225, 315]).map((deg) => { const a = deg * Math.PI / 180, d = full ? 5.4 : 4.7, c = Math.cos(a), s = Math.sin(a); return [x + c * d, .62, z + s * d, Math.PI / 2 - a, 1.1, x + c * (d + .9), z + s * (d + .9)]; });
+  if (id === 'food') return [-1.95, -.65, .65, 1.95].map((d) => full ? [x + d, .3, z - 2.6, 0, 1, x + d, z - 3.4] : [x + d, .3, z + .9, 0, 1, x + d, z + 2.3]); // stand clear of the walls that go up next
+  if (id === 'power') return [[30, 62], [90, 90], [150, 150], [210, 210]].map(([a, b]) => { const c = (d) => Math.cos(d * Math.PI / 180), s = (d) => Math.sin(d * Math.PI / 180); return [x + c(a) * 2, .75, z + s(a) * 2, 0, .95, x + c(b) * 3.5, z + s(b) * 3.5]; });
+  if (id === 'ice') return [-1.8, -.6, .6, 1.8].map((d) => [x + d, .42, z - 2.5, 0, 1, x + d, z - 3.6]);
+  if (id === 'fuel') return [11, 13, 15, 17].map((d) => [x + d, .6, z - 3.5, 0, .9, x + d, z - 2.3]);
+  return [[-1.7, 1.2], [-.5, 2.3], [1.1, 2.6], [2.9, 1.7]].map(([a, b]) => [x + a, 1.6, z + b, 0, .8, x + a * 1.35, z + b + .9]);
+}
 export const hasWebGL = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2')); } catch { return false; } };
 
 const SKY = 0xffc172, GROUND = 0xae603b;
@@ -22,7 +35,7 @@ const noise = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.09) + 0.5 * Math.sin
 const height = (x, z) => { const d = Math.hypot(x, z); return d < 46 ? 0 : Math.min(1, (d - 46) / 19) * (1.4 + 1.6 * noise(x, z)); };
 
 export function createTown(box, opts) {
-  const { people = [], onTalk = () => {}, onShiftDone = () => {}, onHud = () => {}, onExplore = () => {}, playable = true } = opts;
+  const { people = [], onTalk = () => {}, onShiftDone = () => {}, onHud = () => {}, onExplore = () => {}, playable = true, welcome = true } = opts;
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
@@ -54,7 +67,7 @@ export function createTown(box, opts) {
   const onPath = (x, z) => routes.some(([[ax, az], [bx, bz]]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - t * dx, z - az - t * dz) < 1.5; });
   // ------------------------------------------------------------ ground
   const world = navigation();
-  const land = new T.Group(); scene.add(land);
+  const land = new T.Group(); scene.add(land); let lander;
   const sky = titanSky();
   land.add(sky, ridges(), new T.HemisphereLight(0xfff4eb, 0xb67b79, 1.7));
   const sun = new T.DirectionalLight(0xffd298, 2.55);
@@ -136,10 +149,12 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     const el = document.createElement('div'); el.className = 'sign'; el.textContent = j.name; labels.append(el);
     sites[id] = { g, pad, units, el, level: 0 };
   }
-  const setLevels = (lv, animate = false) => { for (const id in sites) { const s = sites[id], n = Math.min(6, lv[id] || 0); s.units.forEach((u, i) => { if (i < n && !u.visible && id !== 'fuel' && animate && !calm.matches) u.userData.grow = 0.02; u.visible = i < n; }); s.pad.visible = n === 0; s.level = n; } };
+  const placed = {}; // goods from finished shifts, until the building that they are for goes up
+  const tidy = (id) => { for (const o of placed[id] || []) land.remove(o); placed[id] = []; };
+  const setLevels = (lv, animate = false) => { for (const id in sites) { const s = sites[id], n = Math.min(6, lv[id] || 0); if (n !== s.level && (id === 'homes' || id === 'food')) tidy(id); s.units.forEach((u, i) => { if (i < n && !u.visible && id !== 'fuel' && animate && !calm.matches) u.userData.grow = 0.02; u.visible = i < n; }); s.pad.visible = n === 0; s.level = n; } };
   { // landing pad, lander, rover, lamps and paths
     const put = (key, parts, x, z, a = 0) => { const g = model(key, parts); g.position.set(x, 0, z); g.rotation.y = a; land.add(g); if (playable) world.add(solids(key,x,z,a)); return g; };
-    put('lander', M.LANDER, -17, 24, 0.6); shade(put('rover', M.ROVER, -8.5, 17.5, 2.2), 0, 0, 1.9, 2.7);
+    lander = put('lander', M.LANDER, -17, 24, 0.6); shade(put('rover', M.ROVER, -8.5, 17.5, 2.2), 0, 0, 1.9, 2.7);
     for (let i = 0; i < 6; i++) { if (i === 1) continue; const a = i * Math.PI / 3 + 0.35; put('lamp', M.LAMP, Math.cos(a) * 6.2, Math.sin(a) * 6.2, -a + Math.PI); }
     const p = [], c = [], idx = [], across = [[-1.35, 0], [-0.9, 0.32], [-0.5, 0.16], [0, 0.3], [0.5, 0.16], [0.9, 0.32], [1.35, 0]]; // trodden paths with two wheel tracks
     for (const [[ax, az], [bx, bz]] of routes) { const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, n = Math.ceil(L / 1.2); for (let i = 0; i <= n; i++) { const t = i / n * L, w = Math.sin(t * 0.5 + ax) * 0.25, fade = Math.min(1, Math.max(0, (t - 3.2) / 3), (L - t) / 2 + 0.2);
@@ -190,9 +205,9 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     for (const [m, geo] of M.bake(M.SHIP(p, R, thick))) ring.add(Object.assign(new T.Mesh(geo, skin[m]), { castShadow: m === 'body' }));
   }
   let working = true;
+  const aboard = (ship) => { land.visible = !ship; space.visible = ship; labels.hidden = ship; scene.fog = ship ? null : fog; scene.background = new T.Color(ship ? 0x120c22 : SKY); };
   function setYear(row, p) { // plan films
-    const ship = row.phase === 'transit'; land.visible = !ship; space.visible = ship; labels.hidden = ship;
-    scene.fog = ship ? null : fog; scene.background = new T.Color(ship ? 0x120c22 : SKY);
+    const ship = row.phase === 'transit'; aboard(ship);
     if (ship) return;
     const size = row.pop ? Math.min(6, 1 + Math.floor(Math.log2(Math.max(1, row.pop / 6)))) : Math.min(6, Math.max(1, Math.round(Math.log2(p.crew / 6)) + 1));
     setLevels({ homes: size, food: p.garden ? Math.max(1, Math.round(size * p.garden / 40)) : 0, power: Math.max(1, Math.round(size * Math.min(1.5, p.power / 14))), ice: Math.ceil(size / 2), fuel: Math.ceil(size / 2), science: 1 });
@@ -209,56 +224,63 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
 
   // ------------------------------------------------------------ shifts
   let shift = null;
-  function endShift() { if (!shift) return; for (const o of shift.items) land.remove(o); for (const o of shift.goods) o.userData.halo.geometry.dispose(); shift.spot.geometry.dispose(); goal = null; for (const el of shift.tags) el.remove(); for (const o of shift.held) me.remove(o); land.remove(shift.beacon, shift.spot); shift.beacon.geometry.dispose(); shift.beacon.material.dispose(); shift = null; onHud(''); }
-  const free = (x, z) => Math.hypot(x, z) < 30 && !obstacle(x,z) && ![...built, [-17, 24], [-8.5, 17.5]].some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 4.6) && !racks.some((k) => Math.hypot(k.x - x, k.z - z) < 2.4);
-  function startShift(id) {
-    endShift(); explore(); pitch = .46; const j = JOBS[id], a0 = Math.random() * 6.28;
-    const items = Array.from({ length: 4 }, (_, i) => { let x, z, n = 0; do { const a = a0 + i * 1.57 + Math.random() * 0.6 + n * 0.1, r = 7 + Math.random() * 8; x = j.door[0] * 0.4 + Math.cos(a) * r; z = j.door[1] * 0.4 + Math.sin(a) * r; } while (!free(x, z) && ++n < 60);
-      if (!free(x,z)) {
-        // Fall back to the open plaza, avoiding any crew in the way.
-        for (let k = 0; k < 12; k++) {
-          x = 3*Math.cos(i*1.57+k*.5);
-          z = 3*Math.sin(i*1.57+k*.5);
-          if (free(x,z)) break;
-        }
-      }
-      const o = model('item' + id, M.ITEMS[id]); o.position.set(x, j.fly ? 4 + Math.random() * 3.5 : 0.95, z); o.userData.y = o.position.y; o.userData.halo = mesh(new T.RingGeometry(0.85, 1, 28), haloMat, x, 0.06, z); o.userData.halo.rotation.x = -Math.PI / 2; o.scale.setScalar(1.15); land.add(o, o.userData.halo); return o; });
-    // Keep one pickup in the player's field of view whenever the path is clear.
-    for (const distance of [5, 7, 3.5]) {
-      const x = me.position.x - distance*Math.sin(yaw+.29);
-      const z = me.position.z - distance*Math.cos(yaw+.29);
-      if (!free(x,z) || items.slice(1).some(o => Math.hypot(x-o.position.x,z-o.position.z)<4)) continue;
-      const first = items[0];
-      first.position.set(x,j.fly ? 4 : .95,z);
-      first.userData.y = first.position.y;
-      first.userData.halo.position.set(x,.06,z);
-      break;
-    }
-    const tags = items.map((o) => { const el = document.createElement('div'); el.className = 'target'; el.textContent = M.ITEM_NAMES[id]; el.onclick = () => guide(o); labels.append(el); return el; });
-    const beacon = mesh(new T.CylinderGeometry(1.2, 1.2, 14, 20, 1, true), new T.MeshBasicMaterial({ color: j.color, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false }), j.door[0], 7, j.door[1]); beacon.visible = false; land.add(beacon);
-    const spot = mesh(new T.RingGeometry(1.2, 1.45, 32), haloMat, j.door[0], 0.06, j.door[1]); spot.rotation.x = -Math.PI / 2; land.add(spot);
-    shift = { id, items: items.flatMap((o) => [o, o.userData.halo]), goods: items, tags, held: [], beacon, spot, got: 0 }; hud(); canvas.focus({ preventScroll: true });
-  }
-  const haloMat = new T.MeshBasicMaterial({ color: 0xffe0a6, transparent: true, opacity: 0.8, depthWrite: false });
-  function pick(o) { o.visible = o.userData.halo.visible = false; const i = shift.got++, h = model('item' + shift.id, M.ITEMS[shift.id]); h.scale.setScalar(shift.id === 'science' ? 0.3 : 0.42); h.position.set(i % 2 ? 0.27 : -0.27, 0.85 + (i >> 1) * 0.52, -0.95); me.add(h); shift.held.push(h); } // carried on the pack
-  function hud() {
-    const j = JOBS[shift.id];
-    onHud(shift.got < 4 ? `Collect ${j.item} · ${shift.got} of 4` : `Deliver to ${j.name}`,shift.got);
-  }
-  function guide(item) {
+  function endShift(done = false) {
     if (!shift) return;
-    const target = item || shift.goods.filter(o => o.visible).sort((a,b) =>
-      a.position.distanceToSquared(me.position)-b.position.distanceToSquared(me.position))[0] || shift.spot;
-    const end = target.position.clone();
-    end.y = Math.max(0, end.y-1);
+    for (const o of shift.goods) { land.remove(o, o.userData.halo); o.userData.halo.geometry.dispose(); }
+    for (const k of shift.slots) { land.remove(k.ghost, k.ring); k.ring.geometry.dispose(); k.tag.remove(); if (k.item) done ? placed[shift.id].push(k.item) : land.remove(k.item); }
+    if (shift.pad) { land.remove(shift.pad); shift.pad.geometry.dispose(); }
+    for (const el of shift.tags) el.remove(); for (const o of shift.held) me.remove(o);
+    land.remove(shift.beacon); shift.beacon.geometry.dispose(); shift.beacon.material.dispose();
+    goal = null; shift = null; onHud('');
+  }
+  const free = (x, z) => Math.hypot(x, z) < 30 && !obstacle(x,z) && ![...built, [-17, 24], [-8.5, 17.5]].some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 4.6) && !racks.some((k) => Math.hypot(k.x - x, k.z - z) < 2.4);
+  const ghostMat = new T.MeshBasicMaterial({ color: 0xffe0a6, transparent: true, opacity: .34, depthWrite: false });
+  const haloMat = new T.MeshBasicMaterial({ color: 0xffe0a6, transparent: true, opacity: 0.8, depthWrite: false });
+  const halo = (r, x, z) => { const o = mesh(new T.RingGeometry(r, r + .15, 28), haloMat, x, .06, z); o.rotation.x = -Math.PI / 2; land.add(o); return o; };
+  const label = (text, onclick) => { const el = document.createElement('div'); el.className = 'target'; el.textContent = text; el.onclick = onclick; labels.append(el); return el; };
+  function startShift(id) {
+    endShift(); explore(); pitch = .46; tidy(id);
+    const j = JOBS[id], [, sx, sz, ux, uz] = SOURCES[j.from], n = sites[id].level, building = id === 'homes' || id === 'food', full = n >= 6;
+    const [ox, oz] = spread[id][building && !full ? n : 0], site = [j.at[0] + ox, j.at[1] + oz];
+    const goods = Array.from({ length: 4 }, (_, i) => {
+      // Goods wait in a row where they were unloaded. The balloons drift in a ring next to the mast.
+      let x = j.fly ? sx + 4 * Math.cos(i * 1.57 + .4) : sx + ux * 1.7 * (i - 1.5), z = j.fly ? sz + 4 * Math.sin(i * 1.57 + .4) : sz + uz * 1.7 * (i - 1.5);
+      for (let k = 0; k < 24 && !j.fly && obstacle(x, z); k++) { x += .35 * Math.cos(k * 2.4); z += .35 * Math.sin(k * 2.4); } // step around a rock or a passer-by
+      const o = model('item' + id, M.ITEMS[id]); o.position.set(x, j.fly ? 4 + (i % 2) * 1.6 : .95, z); o.userData.y = o.position.y; o.userData.halo = halo(.85, x, z); o.scale.setScalar(1.15); land.add(o); return o; });
+    const places = slots(id, site, full).map(([x, y, z, turn, scale, px, pz]) => {
+      const ghost = model('item' + id, M.ITEMS[id]); ghost.traverse((o) => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } });
+      ghost.position.set(x, y, z); ghost.rotation.y = turn; ghost.scale.setScalar(scale); land.add(ghost);
+      const k = { x, y, z, turn, scale, stand: new T.Vector3(px, 0, pz), ghost, ring: halo(.7, px, pz), item: null }; k.ring.visible = false;
+      k.tag = label('Place here', () => guide(k)); return k; });
+    const tags = goods.map((o) => label(M.ITEM_NAMES[id], () => guide(o)));
+    const beacon = mesh(new T.CylinderGeometry(1.2, 1.2, 14, 20, 1, true), new T.MeshBasicMaterial({ color: j.color, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false }), places.reduce((a, k) => a + k.x / 4, 0), 9, places.reduce((a, k) => a + k.z / 4, 0)); beacon.visible = false; land.add(beacon);
+    const pad = building && !full && halo(id === 'homes' ? 4.1 : 3.4, ...site);
+    shift = { id, goods, slots: places, pad, tags, held: [], beacon, got: 0, set: 0, wait: 0 };
+    yaw = Math.atan2(me.position.x - sx, me.position.z - sz); // face the goods
+    hud(); canvas.focus({ preventScroll: true });
+  }
+  function pick(o) { o.visible = o.userData.halo.visible = false; const i = shift.got++, h = model('item' + shift.id, M.ITEMS[shift.id]); h.scale.setScalar(shift.id === 'science' ? 0.3 : 0.42); h.position.set(i % 2 ? 0.27 : -0.27, 0.85 + (i >> 1) * 0.52, -0.95); me.add(h); shift.held.push(h); // carried on the pack
+    if (shift.got === 4) { shift.beacon.visible = true; for (const k of shift.slots) k.ring.visible = true; } }
+  function set(k) { // out of the pack and into its place
+    me.remove(shift.held.pop()); shift.set++; shift.wait = .45; k.ghost.visible = k.ring.visible = false;
+    k.item = model('item' + shift.id, M.ITEMS[shift.id]); k.item.position.set(k.x, k.y + (calm.matches ? 0 : 1.3), k.z); k.item.rotation.y = k.turn; k.item.scale.setScalar(k.scale); land.add(k.item);
+  }
+  function hud() { const j = JOBS[shift.id]; onHud(shift.got < 4 ? `Collect ${j.item} ${SOURCES[j.from][0]}` : j.put, shift.got < 4 ? shift.got : shift.set, shift.got < 4 ? 'collect' : 'place'); }
+  const nearest = (list, at) => list.sort((a, b) => at(a).distanceToSquared(me.position) - at(b).distanceToSquared(me.position))[0];
+  function guide(to) {
+    if (!shift) return;
+    const target = to || (shift.got < 4 ? nearest(shift.goods.filter((o) => o.visible), (o) => o.position) : nearest(shift.slots.filter((k) => !k.item), (k) => k.stand));
+    if (!target) return;
+    const end = (target.stand || target.position).clone();
+    end.y = Math.max(0, end.y - 1);
     travelTo(end, true);
-    canvas.focus({preventScroll:true});
+    canvas.focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------ input
   const keys = new Set();
   let goal = null, vy = 0, flying = false, yaw = playable ? .55 : 0, pitch = playable ? .09 : .36, dist = 6.75, drag = null, step = 0;
-  let intro = playable, framing = intro ? 1 : 0;
+  let intro = playable && welcome, framing = intro ? 1 : 0;
   function travelTo(end, guided = false, retries = 2) {
     const p = me.position;
     // Prefer paths that remain clear when we glide down. A player already
@@ -283,12 +305,12 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   function reset() {
     goal = null; vy = 0; flying = false; keys.clear();
     me.position.set(0,0,7); me.rotation.y = -.1;
-    yaw = .55; intro = !shift; pitch = shift ? .46 : .09;
+    yaw = .55; intro = welcome && !shift; pitch = intro ? .09 : shift ? .46 : .3;
     look.copy(me.position); look.y = 2.18;
   }
   const KEYS = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'up' };
   const talkNear = () => {
-    const nearest = [...crowd].sort((a,b) => a.g.position.distanceToSquared(me.position)-b.g.position.distanceToSquared(me.position))[0];
+    const nearest = crowd.filter((c) => c.g.visible).sort((a,b) => a.g.position.distanceToSquared(me.position)-b.g.position.distanceToSquared(me.position))[0];
     if (nearest) open(nearest);
   };
   const open = (c) => {
@@ -298,11 +320,11 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   };
   const on = (t, e, f, o) => { t.addEventListener(e, f, o); off.push(() => t.removeEventListener(e, f, o)); }, off = [];
   if (playable) {
-    on(canvas, 'keydown', (e) => { if (KEYS[e.code]) { explore(); keys.add(KEYS[e.code]); goal = null; e.preventDefault(); } else if (e.code === 'Enter' || e.code === 'KeyE') { talkNear(); e.preventDefault(); } });
+    on(canvas, 'keydown', (e) => { if (shot) return; if (KEYS[e.code]) { explore(); keys.add(KEYS[e.code]); goal = null; e.preventDefault(); } else if (e.code === 'Enter' || e.code === 'KeyE') { talkNear(); e.preventDefault(); } });
     on(window, 'keyup', (e) => keys.delete(KEYS[e.code])); on(canvas, 'blur', () => keys.clear());
   }
   const ray = new T.Raycaster();
-  on(canvas, 'pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, far: 0, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
+  on(canvas, 'pointerdown', (e) => { if (shot) return; drag = { x: e.clientX, y: e.clientY, far: 0, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
   on(canvas, 'pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6) { explore(); if (goal) goal.face = false; yaw -= dx * 0.006; pitch = Math.min(1.2, Math.max(-.12, pitch + dy * 0.005)); } });
   on(canvas, 'pointercancel', () => { drag = null; });
   on(canvas, 'pointerup', (e) => { const d = drag; drag = null; if (!d || d.far > 6 || !playable) return;
@@ -310,9 +332,11 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     if (shift) {
       const item = shift.goods.find(o => o.visible && ray.ray.distanceToPoint(o.position) < .95);
       if (item) return guide(item);
+      const slot = shift.got === 4 && shift.slots.find(k => !k.item && ray.ray.distanceToPoint(k.ghost.position) < 1);
+      if (slot) return guide(slot);
       if (shift.got === 4 && ray.intersectObject(shift.beacon).length) return guide();
     }
-    const hit = ray.intersectObjects(crowd.map((c) => c.g), true)[0];
+    const hit = ray.intersectObjects(crowd.filter((c) => c.g.visible).map((c) => c.g), true)[0];
     if (hit) { let o = hit.object; while (o && !o.userData.npc) o = o.parent; const c = crowd.find((c) => c.g === o); if (c) return open(c); }
     const dir = ray.ray.direction, y = ray.ray.origin.y;
     if (dir.y < -.02) {
@@ -324,6 +348,44 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
       travelTo(end);
     }
   });
+
+  // ------------------------------------------------------------ shots: short scenes for the events of a mission
+  // Each has the time of its still, for people who prefer less motion, and play(t), which moves the camera and the actors.
+  let shot = null; const extra = new T.Group(); land.add(extra);
+  const puff = (n, color, size) => Array.from({ length: n }, (_, i) => { const o = mesh(new T.IcosahedronGeometry(size, 1), new T.MeshBasicMaterial({ color, transparent: true, opacity: .4, depthWrite: false })); o.userData.i = i; extra.add(o); return o; });
+  const from = (x, y, z, a, b, c) => { cam.position.set(x, y, z); look.set(a, b, c); };
+  const line = (at) => { me.visible = true; [...crowd.map((c) => c.g).filter((g) => g.visible), me].forEach((g, i, all) => { const [x, z, a] = at(i, all.length); g.position.set(x, g.position.y, z); g.rotation.y = a; }); };
+  const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+  const dim = (k) => { sun.intensity = 2.55 * k; fill.intensity = 1.05 * k; sky.material.userData.light.value = k; fog.color.set(SKY).multiplyScalar(k); };
+  const lights = (k) => { lit.emissiveIntensity = k; grow.emissiveIntensity = .75 * k; pane.emissiveIntensity = .35 * k; };
+  const orbit = (t) => { const a = .5 + t * .05; from(Math.sin(a) * 24, 7, Math.cos(a) * 24, 0, 0, 0); };
+  const SHOTS = {
+    ship: () => ({ space: true, still: 0, play(t, dt) { orbit(t); if (!calm.matches) ring.rotation.z += shipRpm * 2 * Math.PI / 60 * dt; } }),
+    storm: () => { // protons cross the view, and the cabin lights drop
+      const g = new T.BufferGeometry(), v = []; for (let i = 0; i < 900; i++) v.push(Math.random() * 50 - 25, Math.random() * 33 - 16, Math.random() * 50 - 25); g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
+      const p = new T.Points(g, new T.PointsMaterial({ color: 0xffb46a, size: .16, transparent: true, opacity: .85 })); space.add(p);
+      return { space: true, still: 1, play(t, dt) { orbit(t); if (!calm.matches) ring.rotation.z += shipRpm * 2 * Math.PI / 60 * dt; p.position.x = t * 16 % 25 - 12; lit.emissiveIntensity = .45; }, end() { space.remove(p); g.dispose(); p.material.dispose(); } }; },
+    landing: () => { // down on its engine, then dust
+      const flame = mesh(new T.ConeGeometry(.75, 4.5, 16, 1, true), new T.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: .75, side: T.DoubleSide, depthWrite: false })); flame.rotation.x = Math.PI; extra.add(flame);
+      const dust = puff(14, 0xd99a62, 1.1);
+      return { still: 4.6, play(t) { const y = 40 * (1 - ease(t / 8)) ** 1.6, near = Math.max(0, 1 - y / 14) * (t < 9.5 ? 1 : Math.max(0, 1 - (t - 9.5) / 2)); lander.position.y = y; flame.visible = y > .15; flame.position.set(-17, y - 1.4, 24); flame.scale.y = .8 + .2 * Math.sin(t * 40);
+        dust.forEach((o, i) => { const a = i * 2 * Math.PI / 14, d = 4 + (t * 2.5 + i * .7) % 6; o.position.set(-17 + Math.cos(a) * d, .5, 24 + Math.sin(a) * d); o.material.opacity = .45 * near * (1 - (d - 4) / 6); o.scale.setScalar(.6 + d * .16); });
+        from(-1.5, 2.4, 40, -14, Math.max(3.4, y * .8), 24); }, end() { lander.position.y = 0; } }; },
+    footprint: () => ({ still: 2, play(t) { me.visible = true; const k = ease(t / 3); me.position.set(-14.1 + k * 1.6, 0, 29.2 + k * 1.2); me.rotation.y = .9; stride(me, k < 1 ? t * 4.8 : 0, k < 1 && t ? .5 : 0); from(-7.5 - t * .06, 1.5, 34.5, -14, 2, 27); } }),
+    dark: () => ({ still: 3, play(t) { const k = t < 1 ? 1 : t < 1.8 ? (Math.sin(t * 47) > 0 ? .8 : .1) : .04; lights(k); dim(k > .5 ? .9 : .34); from(8 + t * .08, 3.2, 1, 23, 3, -17); } }),
+    garden: () => ({ still: 0, play(t) { from(-19.5 + Math.sin(t * .12) * 1.5, 3, 17.5, -25, 2.1, 9); } }),
+    leak: () => { const gas = puff(12, 0xf4ead8, .4); return { still: 1.4, play(t) { gas.forEach((o, i) => { const k = (t * .8 + i / 12) % 1; o.position.set(-11.4 + k * 4.5, 3 + k * 1.6 + Math.sin(i * 2.1) * k * .7, -6.2 + k * 2 + Math.cos(i * 1.7) * k * .6); o.scale.setScalar(.35 + k * 2.4); o.material.opacity = .55 * (1 - k); }); from(-4 + t * .05, 2.6, 2.6, -13, 3, -7); } }; },
+    meeting: () => ({ still: 0, play(t) { line((i, n) => { const a = i * 2 * Math.PI / n; return [Math.cos(a) * 2.8, Math.sin(a) * 2.8, -a - Math.PI / 2]; }); from(Math.sin(.5 + t * .05) * 9.5, 3.3, Math.cos(.5 + t * .05) * 9.5, 0, 1.2, 0); } }),
+    signal: () => ({ still: 0, play(t) { crowd.slice(1).forEach((c) => c.g.position.setZ(40)); crowd[0].g.position.set(-6.5, 0, -20.5); crowd[0].g.rotation.y = 2.9; from(-4.4, 1.5 + t * .03, -14.6, -9.6, 4.4, -26); } }),
+    photo: () => { const flash = mesh(new T.SphereGeometry(.5, 12, 8), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true })); extra.add(flash); return { still: 0, play(t) { line((i, n) => [(i - (n - 1) / 2) * 1.35 - 6, -1.5 + Math.abs(i - (n - 1) / 2) * .25, .35]); flash.position.set(-1.4, 2, 6.2); flash.material.opacity = calm.matches ? 0 : Math.max(0, 1 - Math.abs(t - 2) * 5); from(-3 + t * .04, 2, 7.4, -6, 1.5, -2); } }; },
+    town: () => ({ still: 0, play(t) { const a = .5 + t * .045; from(Math.sin(a) * 40 - 2, 17, Math.cos(a) * 40 - 5, -2, 1, -7); } }),
+  };
+  function film(name) { // null gives the view back to the player
+    if (shot) { shot.end?.(); me.position.copy(shot.me); me.visible = true; extra.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); extra.clear(); lights(1); dim(1); crowd.forEach((c) => { c.g.position.copy(c.home); c.goal = null; }); }
+    shot = null; aboard(false); goal = null; keys.clear(); drag = null; flying = false;
+    if (!name) { explore(); look.copy(me.position); look.y += 1.38; return; }
+    shot = { t: 0, me: me.position.clone(), ...SHOTS[name]() }; me.visible = false; aboard(!!shot.space); labels.hidden = true; if (seen) { tick(0, clock.elapsedTime); draw(); }
+  }
 
   // ------------------------------------------------------------ loop
   const fog = new T.Fog(SKY, 15, 139), clock = new T.Clock(), v = new T.Vector3(), look = new T.Vector3(0, 2.18, 7);
@@ -349,7 +411,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     if (playable) {
       framing += ((intro ? 1 : 0) - framing) * (calm.matches ? 1 : Math.min(1,dt*9));
       dist = 10.5 - framing * 3.75;
-      cam.setViewOffset(width,heightPx,wide ? -width*.135*framing : 0,0,width,heightPx);
+      cam.setViewOffset(width,heightPx,wide ? -width*(shot ? .16 : .135*framing) : 0,0,width,heightPx);
       const input = drive(keys, yaw, dt);
       yaw = input.yaw;
       const p = me.position, up = keys.has('up') || flying;
@@ -395,11 +457,17 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
       me.userData.shadow.position.y = floor + 0.03 - me.position.y; me.userData.shadow.scale.setScalar(0.75 + (me.position.y - floor) * 0.06);
       wings.forEach((w, i) => { w.visible = air; w.rotation.z = (i ? 1 : -1) * (air ? (up ? Math.sin(t * 9) * 0.6 : 0.2) : -1.2); });
       if (shift) {
-        shift.goods.forEach((o) => { if (o.visible) { if (!calm.matches) o.rotation.y = t * 0.6; if (!calm.matches) o.position.y = o.userData.y + Math.sin(t * 2 + o.position.x) * 0.1; if (o.position.distanceTo(v.copy(me.position).setY(me.position.y + 1)) < 2.1) { pick(o); goal = null; hud(); shift.beacon.visible = shift.got === 4; } } });
-        if (shift.got === 4 && Math.hypot(me.position.x - JOBS[shift.id].door[0], me.position.z - JOBS[shift.id].door[1]) < 1.9) { const id = shift.id; endShift(); onShiftDone(id); }
+        shift.goods.forEach((o) => { if (o.visible) { if (!calm.matches) o.rotation.y = t * 0.6; if (!calm.matches) o.position.y = o.userData.y + Math.sin(t * 2 + o.position.x) * 0.1; if (o.position.distanceTo(v.copy(me.position).setY(me.position.y + 1)) < 2.1) { pick(o); goal = null; hud(); } } });
+        shift.wait -= dt;
+        for (const k of shift.slots) if (k.item && k.item.position.y > k.y) k.item.position.y = Math.max(k.y, k.item.position.y - 3.6 * dt);
+        if (shift.got === 4 && shift.set < 4 && shift.wait <= 0) {
+          const k = shift.slots.find((k) => !k.item && Math.hypot(k.stand.x - p.x, k.stand.z - p.z) < 1.8 && p.y < 3);
+          if (k) { set(k); if (goal?.guided) goal = null; hud(); }
+        }
+        if (shift.set === 4 && shift.wait <= 0) { const id = shift.id; endShift(true); onShiftDone(id); }
       }
       for (const c of crowd) {
-        if (c.talk || (intro && c.n.id === 'ines')) { stance(c.g,t,false); continue; }
+        if (c.talk || shot || (intro && c.n.id === 'ines')) { stance(c.g,t,false); continue; }
         if (c.goal) {
           v.copy(c.goal).sub(c.g.position);
           const d = Math.hypot(v.x,v.z);
@@ -420,8 +488,9 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
         }
         stance(c.g,t,!!c.goal);
       }
-      look.lerp(v.copy(me.position).setY(me.position.y + 1.38 + framing*.8), calm.matches ? 1 : Math.min(1, dt * 7));
+      look.lerp(v.copy(me.position).setY(me.position.y + 1.38 + framing*.8), calm.matches || shot ? 1 : Math.min(1, dt * 7));
       cam.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * dist, Math.max(0.6, look.y + Math.sin(pitch) * dist), look.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+      if (shot) { shot.t += dt; shot.play(calm.matches ? shot.still : shot.t, dt); }
     } else {
       if (!calm.matches && !drag) yaw += dt * 0.04;
       if (space.visible) { ring.rotation.z += shipRpm * 2 * Math.PI / 60 * dt; look.set(0, 0, 0); cam.position.set(Math.sin(yaw * 0.6 + 0.5) * 24, 6 + pitch * 8, Math.cos(yaw * 0.6 + 0.5) * 24); }
@@ -451,13 +520,14 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   }
   function draw() {
     renderer.render(scene,cam);
-    if (!playable) return;
+    if (!playable || shot) return;
     occupied.length = 0;
     if (shift) shift.goods.forEach((o,i) => {
-      if (o.visible) place(shift.tags[i],o.position.x,o.position.y+(JOBS[shift.id].fly ? 1.5 : 1.1),o.position.z,35);
+      if (o.visible && !shot) place(shift.tags[i],o.position.x,o.position.y+(JOBS[shift.id].fly ? 1.5 : 1.1),o.position.z,35);
       else shift.tags[i].hidden = true;
     });
-    for (const c of crowd) place(c.el,c.g.position.x,c.g.position.y+c.g.userData.tall,c.g.position.z,shift ? 0 : intro ? 13 : 21);
+    if (shift) for (const k of shift.slots) { if (shift.got === 4 && !k.item) place(k.tag,k.x,k.y+1.1,k.z,40); else k.tag.hidden = true; }
+    for (const c of crowd) if (!c.g.visible) c.el.hidden = true; else place(c.el,c.g.position.x,c.g.position.y+c.g.userData.tall,c.g.position.z,shift ? 0 : intro ? 13 : 21);
     for (const [id,j] of Object.entries(JOBS)) {
       place(sites[id].el,j.at[0],id === 'science' ? 8.5 : id === 'homes' ? 7.6 : 5.6,j.at[1],(intro && id === "science") || (shift && shift.id !== id) ? 0 : 55);
     }
@@ -479,7 +549,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     draw();
   }
   loop();
-  return { cam, setLevels, setYear, setShip, startShift, endShift, guide, reset, talkNear, fly: (b) => { if (b) explore(); flying = b; }, warp: (x, z) => me.position.set(x, 0, z), me, get shift() { return shift; },
+  return { cam, setLevels, setYear, setShip, startShift, endShift: () => endShift(), guide, reset, talkNear, film, cast: (ids) => crowd.forEach((c) => { c.g.visible = ids.includes(c.n.id); }), fly: (b) => { if (b) explore(); flying = b; }, warp: (x, z) => me.position.set(x, 0, z), me, get shift() { return shift; },
     talkTo: (id) => { const c = crowd.find((c) => c.n.id === id); if (c) open(c); },
     destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); off.forEach((f) => f()); scene.traverse((o) => { o.geometry && o.geometry.dispose(); }); sun.shadow.dispose(); renderer.dispose(); renderer.forceContextLoss(); box.replaceChildren(); } };
 }

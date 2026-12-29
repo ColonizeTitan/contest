@@ -123,14 +123,22 @@ export function rng(seed) { // mulberry32
 const cap = (x, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, x));
 
 export const YEARS = 30;
-export function runMission(input, seed = 1) {
-  const p = clean(input), r = rng(seed), rows = [];
+// changes: [{ year, set }] in order of year. A mission in progress is the same run with later decisions added, so the
+// years before a decision never change. Year 0 is before departure.
+export function runMission(input, seed = 1, changes = []) {
+  let p = clean(input), next = 0;
+  while (changes[next]?.year < 1) p = clean({ ...p, ...changes[next++].set });
+  const r = rng(seed), rows = [];
   let pop = p.crew, dead = 0, health = 100, morale = 85, parts = 100, food = p.reserve, dose = 0, landed = false, lostPower = 0;
-  const spin = rpm(p.spinG, p.radius), land = Math.ceil(p.transit);
+  let spin = rpm(p.spinG, p.radius); const land = Math.ceil(p.transit), trip = p.transit;
   const kill = (share) => { // whole people; the remainder is decided by chance
     const x = pop * share, n = Math.min(pop, Math.floor(x) + (r() < x % 1 ? 1 : 0)); pop -= n; dead += n; return n;
   };
   for (let y = 1; y <= YEARS; y++) {
+    while (changes[next]?.year <= y) { // cargo that a decision adds or uses up is on hand at once
+      const was = p; p = clean({ ...p, ...changes[next++].set });
+      food = cap(food + p.reserve - was.reserve, 0, 72); parts = cap(parts + 2 * (p.spares - was.spares)); spin = rpm(p.spinG, p.radius);
+    }
     const events = [], hit = (h) => {
       const ok = p[h.fix], i = ok ? 1 : 0;
       const lost = h.deaths ? kill(h.deaths[i]) : 0;
@@ -144,7 +152,7 @@ export function runMission(input, seed = 1) {
     const chance = (h) => r() < h.p * (h.when === 'surface' ? 1 + Math.max(0, 50 - parts) / 25 : 1);
     lostPower = 0;
     if (y <= land) {
-      const share = Math.min(1, p.transit - (y - 1));
+      const share = Math.min(1, trip - (y - 1));
       dose += doseRate(p.shield) * share;
       health -= share * (9 * Math.max(0, 1 - p.spinG / 0.38) + (spin > 6 ? 6 : spin > 4 ? 3 : spin > 2 ? 1 : 0));
       morale -= share * 3;

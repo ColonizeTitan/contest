@@ -5,8 +5,9 @@ import * as T from './vendor/three.js';
 export function titanSky() {
   const material = new T.MeshBasicMaterial({side:T.BackSide, depthWrite:false, fog:false});
   material.userData.bearing = {value:.36};
+  material.userData.light = {value:1};
   material.onBeforeCompile = shader => Object.assign(shader, {
-    uniforms: { ...shader.uniforms, bearing: material.userData.bearing },
+    uniforms: { ...shader.uniforms, bearing: material.userData.bearing, light: material.userData.light },
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -15,7 +16,7 @@ export function titanSky() {
       }`,
     fragmentShader: `
       varying vec3 direction;
-      uniform float bearing;
+      uniform float bearing, light;
       float hash(vec2 p) {
         vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
         q += dot(q, q.yzx + 33.33);
@@ -72,7 +73,7 @@ export function titanSky() {
         float sun = length(dir-normalize(vec3(.14,.13,-1.)));
         sky += vec3(1.,.78,.48)*(.24*exp(-sun*4.)+.34*exp(-sun*18.)+.48*(1.-smoothstep(.018,.022,sun)));
         sky = mix(vec3(1.,.755,.446),sky,smoothstep(0.,.08,h));
-        gl_FragColor = vec4(sky+(hash(gl_FragCoord.xy)-.5)/255.,1.);
+        gl_FragColor = vec4(sky*light+(hash(gl_FragCoord.xy)-.5)/255.,1.);
       }`
   });
   const sky = new T.Mesh(new T.SphereGeometry(240,64,36),material);
