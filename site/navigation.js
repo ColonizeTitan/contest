@@ -1,3 +1,5 @@
+import { runs, pipeHeight } from './methane.js';
+
 // Metres in the settlement's XZ plane. A suit needs clearance for arms and a pack.
 const SUIT = .55;
 const inside = (x, z) => x <= 38 && x*x + z*z <= 45*45;
@@ -33,6 +35,9 @@ export function solids(kind, x, z, angle = 0, index = 0) {
       break;
     case 'power': add(0, 0, 3.4, 2.65); break;
     case 'fuel':
+      for (const run of runs(index)) {
+        box(run.x, run.z, run.dx + .42, run.dz + .42, pipeHeight + .21);
+      }
       add(0, 0, 4.5, 2.08);
       box(2.25, 0, 1, .5, 1.1);
       break;
@@ -59,7 +64,6 @@ export function solids(kind, x, z, angle = 0, index = 0) {
       for (const a of [-1, 1]) for (const b of [-1, 1]) add(a*1.75, b*1.75, 2, .67);
       box(.65, 1.9, .65, .7, 2.5);
       break;
-    case 'pipe': box(15, 0, 30, .55, .85); break;
     case 'lamp': add(.11, 0, 1.1, .34); break;
   }
   return parts;

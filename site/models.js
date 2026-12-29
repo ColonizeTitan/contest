@@ -3,6 +3,8 @@
 // so that a detailed model costs one or two draw calls.
 import * as T from './vendor/three.js';
 
+import { runs, pipeHeight, outlet } from './methane.js';
+
 const PI = Math.PI, TAU = 2 * PI;
 export const mats = () => ({
   body: new T.MeshStandardMaterial({ vertexColors: true, roughness: .68 }),
@@ -217,10 +219,10 @@ export const UNITS = {
     [cyl(.46,.46,1.95),0x81acc8,-.4,1.18,-1.25],
     [box(4.4, 0.12, 0.8), POST, 3, 1.5, 0, 0, 0, -0.5], ...[-0.44, 0.44].map((z) => [box(4.4, 0.16, 0.06), WARN, 3, 1.6, z, 0, 0, -0.5]), ...Array.from({ length: 9 }, (_, k) => [box(0.06, 0.09, 0.74), METAL, 1.2 + k * 0.45, 2.56 - k * 0.246, 0, 0, 0, -0.5]), rod([3.4, 0, 0], [3.4, 1.25, 0], 0.07, POST), ...[[2.2, 2.2, 0.26], [3.3, 1.58, 0.22]].map(([x, y, s]) => [box(1, 1, 1), 0xc4e6f4, x, y + 0.05, 0, 0, 0.3, -0.5, s * 1.5, s, s * 1.3]),
     ...[[5, 0.45, 0.2, 0.85], [4.6, 0.3, 1.25, 0.55], [5.7, 0.28, 0.95, 0.5], [5.8, 0.25, -0.7, 0.45], [4.9, 0.2, -1, 0.38]].map(([x, y, z, s], k) => [rock(1), k % 2 ? 0xc4e6f4 : FROST, x, y, z, k, k * 2, 0, s]), ...[[0, 0], [0.75, 0], [0.38, 0.55]].map(([x, y]) => [box(0.7, 0.5, 0.6), 0xc4e6f4, x - 0.4, 0.27 + y, 2.1])]; },
-  fuel(i) { return [...legs(1.1, 1.3), ...around(4, (c, s) => [rod([c * 1.1, 0.3, s * 1.1], [-s * 1.1, 1.1, c * 1.1], 0.03, METAL, 5)], 0.785), [ball(1.7, 24, 16), 0x86a8d8, 0, 2.4, 0], [cyl(1.69, 1.69, 0.36, 28), SHELL, 0, 2.85, 0, 0, 0, 0, 0.965, 1, 0.965],
+  fuel(i = 0) { return [...pipes(i), ...legs(1.1, 1.3), ...around(4, (c, s) => [rod([c * 1.1, 0.3, s * 1.1], [-s * 1.1, 1.1, c * 1.1], 0.03, METAL, 5)], 0.785), [ball(1.7, 24, 16), 0x86a8d8, 0, 2.4, 0], [cyl(1.69, 1.69, 0.36, 28), SHELL, 0, 2.85, 0, 0, 0, 0, 0.965, 1, 0.965],
     [ring(1.85, 0.05, 30), METAL, 0, 2.35, 0, PI / 2], [ring(1.98, 0.03, 30), WARN, 0, 2.95, 0, PI / 2], ...around(12, (c, s) => [rod([c * 1.85, 2.35, s * 1.85], [c * 1.98, 2.95, s * 1.98], 0.022, WARN, 5)]), [ring(1.72, 0.045, 28, PI), 0x6f8fc0, 0, 2.4, 0, 0, 0.6, 0],
     ...[-0.2, 0.2].map((x) => rod([x, 0, 2.05], [x, 2.4, 1.98], 0.03, METAL)), ...[0.3, 0.7, 1.1, 1.5, 1.9].map((y) => [box(0.4, 0.04, 0.05), METAL, 0, y, 2.04]), [cyl(0.18, 0.22, 0.3, 10), METAL, 0, 4.15, 0], ...handwheel(0, 4.42, 0, 0.26, PI / 2),
-    [cyl(0.13, 0.13, 1.1, 10), 0xd8cfe6, 1.3, 0.95, 0], [cyl(0.13, 0.13, 1.5, 10), 0xd8cfe6, 1.95, 0.42, 0, 0, 0, PI / 2], [cyl(0.22, 0.22, 0.08, 12), METAL, 1.6, 0.42, 0, 0, 0, PI / 2], ...handwheel(2.1, 0.85, 0, 0.2, PI / 2), rod([2.1, 0.42, 0], [2.1, 0.85, 0], 0.03, METAL)]; },
+    [cyl(0.13, 0.13, 1.1, 10), 0xd8cfe6, 1.3, 0.95, 0], [cyl(0.13, 0.13, outlet - 1.2, 10), 0xd8cfe6, (outlet + 1.2) / 2, pipeHeight, 0, 0, 0, PI / 2], [cyl(0.22, 0.22, 0.08, 12), METAL, 1.6, 0.42, 0, 0, 0, PI / 2], ...handwheel(2.1, 0.85, 0, 0.2, PI / 2), rod([2.1, 0.42, 0], [2.1, 0.85, 0], 0.03, METAL)]; },
   science(i) { const h = 7 + i * 1.5, L = Math.round(h / 0.9); return [...around(3, (c, s) => [rod([c * 0.42, 0, s * 0.42], [c * 0.1, h, s * 0.1], 0.045, WHITE)]), ...Array.from({ length: L }, (_, k) => { const y = (k + 0.5) * h / L, r = 0.42 - 0.32 * y / h; return around(3, (c, s, a) => [rod([c * r, y, s * r], [Math.cos(a + TAU / 3) * r * 0.97, y + h / L * 0.8, Math.sin(a + TAU / 3) * r * 0.97], 0.02, k % 2 ? RED : WHITE, 4)]); }).flat(),
     [box(1.6, 1.2, 1.6), 0x5b8f74, 1.4, 0.8, 0], [box(1.7, 0.1, 1.7), WHITE, 1.4, 1.44, 0], [box(0.6, 0.4, 0.04), ['glow', 0x9fd8ff], 1.2, 0.95, 0.81], [box(0.3, 0.75, 0.04), DARK, 1.85, 0.65, 0.81], [box(0.4, 0.3, 0.4), WHITE, 1.1, 1.64, -0.3], [cyl(0.12, 0.12, 0.3, 10), 0xf0a868, 1.7, 1.64, 0.3], ...[1.35, 1.95].map((x) => [cyl(0.07, 0.07, 0.14, 6), DARK, x - 0.6 + 0.35, 0.12, 0.6]),
     [ball(0.17, 10, 8), 'lit', 0, h + 0.1, 0], [once('dish', () => new T.ConeGeometry(0.75, 0.4, 18, 1, true)), 'dishes', 0.55, h * 0.6, 0, 0, 0, 1.2], rod([0.1, h * 0.6, 0], [0.75, h * 0.55, 0], 0.025, DARK), [box(0.3, 0.22, 0.3), WHITE, -0.2, h * 0.75, 0], [cone(0.24, 0.05, 12), WHITE, 0.55, h * 0.85, 0.1], [cone(0.24, 0.05, 12), WHITE, 0.55, h * 0.85 - 0.12, 0.1], rod([0, h * 0.85, 0], [0.55, h * 0.85, 0.1], 0.02, METAL)]; },
@@ -240,7 +242,27 @@ export const LANDER = () => [[cyl(4, 4.3, 0.3, 32), POST, 0, 0.12, 0], [once('pa
 export const ROVER = () => [[box(1.9, 0.3, 3.8), DECK, 0, 0.85, 0], ...[-1.35, 0, 1.35].flatMap((z) => [-1.1, 1.1].flatMap((x) => wheel(0.48, 0.36, x, 0.48, z))), ...[-1.35, 0, 1.35].map((z) => rod([-1, 0.5, z], [1, 0.5, z], 0.06, METAL)), [box(1.8, 1.2, 1.5), WHITE, 0, 1.6, 1.05], [box(1.86, 0.12, 1.56), 0x7a5fb0, 0, 2.24, 1.05], [box(1.5, 0.6, 0.06), 0x2e2350, 0, 1.8, 1.81], [box(0.06, 0.5, 0.9), 0x2e2350, 0.91, 1.8, 1.1], [box(0.06, 0.5, 0.9), 0x2e2350, -0.91, 1.8, 1.1],
   ...[-0.65, 0.65].map((x) => [cyl(0.14, 0.14, 0.08, 12), 'lit', x, 1.1, 1.9, PI / 2]), [box(0.5, 0.1, 0.06), RED, 0, 1.05, -1.92], ...[-0.9, 0.9].map((x) => [box(0.06, 0.3, 2), WARN, x, 1.15, -0.85]), ...crate(-0.42, 1.36, -0.4, 0.68, 0xd98be0), ...crate(0.42, 1.36, -0.45, 0.68, 0x86a8d8), ...crate(-0.1, 1.36, -1.3, 0.68, 0xe9c06a), rod([0.7, 2.25, 0.6], [0.7, 3.2, 0.6], 0.03, METAL), [cone(0.32, 0.16, 16), SHELL, 0.7, 3.25, 0.6, 2.4, 0, 0]];
 export const LAMP = () => [[cyl(0.12, 0.17, 0.24, 14), METAL, 0, 0.06, 0], [cyl(0.05, 0.06, 0.91, 12), POST, 0, .55, 0], [box(0.5, 0.07, 0.14), POST, 0.2, 1.04, 0], [box(0.34, 0.07, 0.18), 'lit', 0.28, .97, 0]];
-export const PIPE = (len) => [[cyl(0.17, 0.17, len, 10), 0xd8cfe6, len / 2, 0.6, 0, 0, 0, PI / 2], ...Array.from({ length: Math.floor(len / 3) + 1 }, (_, k) => [[box(0.12, 0.6, 0.5), POST, 0.4 + k * 3, 0.28, 0], [cyl(0.23, 0.23, 0.1, 12), 0x86a8d8, 1.9 + k * 3, 0.6, 0, 0, 0, PI / 2]]).flat()];
+function pipes(index) {
+  const y = pipeHeight, shell = 0xd8cfe6;
+  return runs(index).flatMap(({x,z,dx,dz,intake}) => {
+    const length = dx || dz, angle = dx ? [0,0,PI/2] : [PI/2,0,0];
+    const end = [x+dx/2,y,z+dz/2];
+    const parts = [
+      [cyl(.15,.15,length,12),shell,x,y,z,...angle],
+      ...[-1,1].map(s=>[ball(.17),shell,x+s*dx/2,y,z+s*dz/2])
+    ];
+    // Keep every collar and support between the two ends of its run.
+    for (let d = 1.5; d < length-.25; d += 3) {
+      const u = x + dx*(d/length-.5), v = z + dz*(d/length-.5);
+      parts.push([cyl(.21,.21,.12,12),0x86a8d8,u,y,v,...angle],
+        [box(.18,y,.18),POST,u,y/2,v]);
+    }
+    if (intake) parts.push(rod(end,[end[0],-1.5,end[2]],.15,shell,12));
+    return parts;
+  });
+}
+
+
 
 // ---------------------------------------------------------------- the transit ship of a plan. It spins about the z axis; R and thick are drawn sizes, not real ones.
 export function SHIP(p, R, thick) {
