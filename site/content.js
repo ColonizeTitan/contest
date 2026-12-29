@@ -27,8 +27,8 @@ export const PEOPLE = [
     stop: { say: 'It is 94 kelvin outside. We would have hours, not days. A second reactor looks expensive until the first one trips.', go: [back, bye] },
     robot: { say: 'This is. I am Tomás, and I am in the dome with a cup of tea. When the job is next to a reactor, you send a machine.', go: [['Why not drive it from Earth?', 'far'], back, bye] },
     far: { say: 'Because the picture takes over an hour to get there, and the answer takes over an hour to come back. Whoever drives has to live here.', go: [back, bye] } } },
-  { id: 'maren', name: 'Maren', role: 'Greenhouse keeper', kind: 'tender', suit: 0xd98be0, at: [-17, 13], talk: {
-    start: { say: (c) => `Mind the beds. We have planted for ${n(c.food)} shifts.`, go: [['How much space feeds a person?', 'space'], ['What goes wrong?', 'wrong'], ['Are you a robot?', 'robot'], bye] },
+  { id: 'maren', name: 'Maren', role: 'Greenhouse keeper', kind: 'tender', suit: 0xd98be0, at: [-14, 13], talk: {
+    start: { say: (c) => `Our crops stay sealed inside. Titan is too cold for open beds and too dim to farm without grow lights. We have planted for ${n(c.food)} shifts.`, go: [['How much space feeds a person?', 'space'], ['What goes wrong?', 'wrong'], ['Are you a robot?', 'robot'], bye] },
     space: { say: 'The contest model says 40 square meters, with full lamps. Cut either one and you live on the reserve until the next ship.', go: [back, bye] },
     wrong: { say: 'Disease. If every bed is the same variety, one fungus takes the year. Put a seed bank in your plan.', go: [back, bye] },
     robot: { say: 'I am. I water, I prune, and I count leaves all day without getting bored. People still choose what to plant. They are also the ones who have to eat it.', go: [back, bye] } } },
@@ -48,7 +48,7 @@ export const PEOPLE = [
     fly: { say: 'You weigh a seventh of what you did, and the air is about four times as dense. With wings on your arms, your own muscles are enough.', go: [back, bye] },
     balloons: { say: 'Air samples for the science mast. Start a science shift and catch four.', go: [back, bye] },
     robot: { say: 'Rotors and all. Thick air and weak gravity make it easy: flying here takes a small fraction of the power that it takes on Earth. NASA is sending a rotorcraft too. They named it Dragonfly.', go: [back, bye] } } },
-  { id: 'ruth', name: 'Dr. Ruth', role: 'Physician', suit: 0xf0a868, at: [-8, -2], talk: {
+  { id: 'ruth', name: 'Dr. Ruth', role: 'Physician', suit: 0xf0a868, at: [-6, -1], talk: {
     start: { say: 'You look well for someone who just crossed the solar system. What dose did your ship let you take?', go: [['Is radiation bad here?', 'dose'], ['Is the low gravity safe?', 'grav'], bye] },
     dose: { say: 'Down here, no: the air above us shields better than any ship. The trip is the problem. Unshielded, it is about two thirds of a sievert every year, and NASA stops a career at 0.6.', go: [['What helps?', 'help'], back, bye] },
     help: { say: 'Go faster, or carry several tonnes of water per square meter of hull. Both cost money. That choice is most of your plan.', go: [back, bye] },
