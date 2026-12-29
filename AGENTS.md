@@ -23,6 +23,15 @@ If deployment or verification fails after the push, retry safely. Report any
 remaining mismatch immediately with the affected SHA and deployment URL.
 Keep the release open until both sides match and verification passes.
 
+## Check for automatic code reviews
+
+After every push, check the pushed commits on GitHub for automated review
+comments, check runs, and reviews on any associated pull request. Recheck
+after deployment to allow time for asynchronous reviews. Report the review
+status, link to any findings, and flag unresolved issues. If no review appears,
+say so explicitly. Passing tests or a successful deployment do not confirm
+that a review ran.
+
 ## Before deployment
 
 - Deploy only when the user requests it. Clarify the target if ambiguous.
