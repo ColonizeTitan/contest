@@ -70,7 +70,7 @@ function chart(el, { rows, kind, y, label, tip }) {
 
 // ---------------------------------------------------------------- shared settlement
 let live = []; // things to destroy when the page changes
-let Town = null; const town3d = async () => Town ||= await import('./town.js?v=10');
+let Town = null; const town3d = async () => Town ||= await import('./town.js?v=11');
 const JOB_NAMES = { homes: ['Homes', 'Raise a dome'], food: ['Greenhouse', 'Plant a bed'], power: ['Reactor', 'Service the reactor'], ice: ['Ice works', 'Haul ice'], fuel: ['Methane plant', 'Fill the tanks'], science: ['Science mast', 'Catch air samples'] };
 const STAGES = [3, 10, 30, 80, 200]; // shifts that add a building; every job starts with one
 
@@ -101,7 +101,7 @@ async function home() {
       <h2 id="helpTitle">How to play</h2>
       <h3>Explore the settlement</h3>
       <p>You’re in the orange suit. ${action} the ground to walk, drag to look around and hold Fly to rise. Release to glide down. Select a crew member to talk.</p>
-      <p>With the scene focused, use the arrow keys or WASD to walk, Space to fly and Enter to talk. The circular arrow returns you to the starting view.</p>
+      <p>With the scene focused, use ↑ and ↓ or W and S to move forward and back. Use ← and → or A and D to turn. Hold Space to fly over obstacles and press Enter to talk. The circular arrow returns you to the starting view.</p>
       <h3>Work a shift</h3><p>Choose a job, collect four marked items and take them to the column of light. Use the guide button to travel to each target automatically. Each delivery counts toward a new building for everyone.</p>
       <h3>Enter the contest</h3><p>Shifts are optional. <a href="${guidedPlan}">Create a plan</a> with Ines, test it over 30 simulated years and sign in to submit it for review.</p>
       <button class="link" id="toNew">Learn more about Titan</button>

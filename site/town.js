@@ -1,6 +1,7 @@
 // The 3D settlement and the transit ship. One instance per visible view.
 import * as T from './vendor/three.js';
 import { titanSky, ridges } from './sky.js?v=10';
+import { drive, navigation, route, solids } from './navigation.js';
 import * as M from './models.js?v=10';
 
 export const JOBS = {
@@ -26,7 +27,7 @@ export function createTown(box, opts) {
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
-  canvas.setAttribute('aria-label', playable ? 'Titan settlement. Arrow keys walk, space flies, Enter talks to the nearest person.' : 'Animated view of the mission.');
+  canvas.setAttribute('aria-label', playable ? 'Titan settlement. Up and Down or W and S move forward and back. Left and Right or A and D turn. Space flies. Enter talks to the nearest person.' : 'Animated view of the mission.');
   const labels = document.createElement('div'); labels.className = 'labels'; labels.setAttribute('aria-hidden', 'true');
   box.append(canvas, labels);
 
@@ -49,6 +50,7 @@ export function createTown(box, opts) {
   const PLAZA = [0, 0], routes = Object.values(JOBS).map((j) => [PLAZA, j.door]).concat([[PLAZA, [-13.4, 20]]]);
   const onPath = (x, z) => routes.some(([[ax, az], [bx, bz]]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - t * dx, z - az - t * dz) < 1.5; });
   // ------------------------------------------------------------ ground
+  const world = navigation();
   const land = new T.Group(); scene.add(land);
   const sky = titanSky();
   land.add(sky, ridges(), new T.HemisphereLight(0xfff4eb, 0xb67b79, 1.7));
@@ -89,7 +91,12 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     const rock = new T.InstancedMesh(new T.IcosahedronGeometry(0.5, 2), new T.MeshLambertMaterial(), 260), o = new T.Object3D(), tone = new T.Color();
     for (let i = 0; i < 260; i++) { // rounded ice cobbles, as in the Huygens landing picture
       const a = i * 2.399, r = 12 + 62 * Math.sqrt(i / 260), x = Math.cos(a) * r, z = Math.sin(a) * r, s = built.some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 5) || onPath(x, z) ? 0 : 0.25 + ((i * 7919) % 100) / 130;
-      o.position.set(x > 40 ? 40 - (x - 40) : x, height(x, z) + 0.05, z); o.scale.set(s * 1.4, s * 0.7, s); o.rotation.y = a; o.updateMatrix(); rock.setMatrixAt(i, o.matrix); rock.setColorAt(i, tone.set(0xb87a59).multiplyScalar(0.78 + ((i * 5231) % 100) / 220));
+      const rx = x > 40 ? 80-x : x;
+      o.position.set(rx, height(rx,z) + 0.05, z);
+      if (playable && s > .65 && Math.hypot(rx,z) < 46) {
+        world.add([{ x:rx, z, c:1, s:0, w:0, d:0, radius:s*.6, top:o.position.y+s*.35 }]);
+      }
+      o.scale.set(s * 1.4, s * 0.7, s); o.rotation.y = a; o.updateMatrix(); rock.setMatrixAt(i, o.matrix); rock.setColorAt(i, tone.set(0xb87a59).multiplyScalar(0.78 + ((i * 5231) % 100) / 220));
     }
     rock.castShadow = true; land.add(rock);
     // Small angular ice fragments alongside the main tracks.
@@ -112,16 +119,17 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     const g = new T.Group(); g.position.set(j.at[0], 0, j.at[1]); land.add(g);
     const pad = mesh(new T.RingGeometry(2.1, 2.3, 28), new T.MeshBasicMaterial({ color: 0xffe0a6 })); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.04; g.add(pad);
     const same = { food: 1, power: 1, ice: 1, fuel: 1 }[id], units = spread[id].map(([x, z], i) => { const u = model(id + (same ? '' : i), () => M.UNITS[id](i)); u.position.set(x, 0, z); if (id === 'homes') u.rotation.y = Math.atan2(-j.at[0] - x, -j.at[1] - z); // doors face the plaza
+      if (playable) world.add(solids(id, j.at[0]+x, j.at[1]+z, u.rotation.y, i), u);
       shade(u, id === 'ice' ? 0.8 : 0, 0, ...({ homes: [3.6], food: [5, 2.6], power: [3.6], ice: [4.2, 2.8], fuel: [3], science: [2.4] })[id]);
       const turn = M.SPIN[id]?.(i); if (turn) { const o = model('spin' + id, () => turn[0]); o.position.set(turn[1], turn[2], turn[3]); o.userData.turn = turn[4]; u.add(o); turning.push(o); }
       u.visible = false; u.userData.grow = 1; g.add(u); return u; });
-    { const dx = j.door[0], dz = j.door[1], L = Math.hypot(dx, dz), k = model('rack' + id, () => M.RACK(id)); k.position.set(dx - dz / L * 2.6, 0, dz + dx / L * 2.6); k.rotation.y = Math.atan2(-k.position.x, -k.position.z); shade(k, 0, 0, 1.5, 0.9); land.add(k); racks.push(k.position); } // a rack of the goods that this place needs
+    { const dx = j.door[0], dz = j.door[1], L = Math.hypot(dx, dz), k = model('rack' + id, () => M.RACK(id)); k.position.set(dx - dz / L * 2.6, 0, dz + dx / L * 2.6); k.rotation.y = Math.atan2(-k.position.x, -k.position.z); shade(k, 0, 0, 1.5, 0.9); land.add(k); racks.push(k.position); if (playable) world.add(solids('rack', k.position.x, k.position.z, k.rotation.y)); } // a rack of the goods that this place needs
     const el = document.createElement('div'); el.className = 'sign'; el.textContent = j.name; labels.append(el);
     sites[id] = { g, pad, units, el, level: 0 };
   }
   const setLevels = (lv, animate = false) => { for (const id in sites) { const s = sites[id], n = Math.min(6, lv[id] || 0); s.units.forEach((u, i) => { if (i < n && !u.visible && animate && !calm.matches) u.userData.grow = 0.02; u.visible = i < n; }); s.pad.visible = n === 0; s.level = n; } };
   { // landing pad, lander, rover, lamps, paths and the pipe to the lake
-    const put = (key, parts, x, z, a = 0) => { const g = model(key, parts); g.position.set(x, 0, z); g.rotation.y = a; land.add(g); return g; };
+    const put = (key, parts, x, z, a = 0) => { const g = model(key, parts); g.position.set(x, 0, z); g.rotation.y = a; land.add(g); if (playable) world.add(solids(key,x,z,a)); return g; };
     put('lander', M.LANDER, -17, 24, 0.6); shade(put('rover', M.ROVER, -8.5, 17.5, 2.2), 0, 0, 1.9, 2.7); put('pipe', () => M.PIPE(30), 11.5, -29);
     for (let i = 0; i < 6; i++) { if (i === 1) continue; const a = i * Math.PI / 3 + 0.35; put('lamp', M.LAMP, Math.cos(a) * 6.2, Math.sin(a) * 6.2, -a + Math.PI); }
     const p = [], c = [], idx = [], across = [[-1.35, 0], [-0.9, 0.32], [-0.5, 0.16], [0, 0.3], [0.5, 0.16], [0.9, 0.32], [1.35, 0]]; // trodden paths with two wheel tracks
@@ -146,8 +154,12 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     const el = document.createElement('button'); el.className = 'name'; el.textContent = n.name;
     el.tabIndex = -1; // Keyboard-accessible equivalents are in the crew list.
     el.onclick = () => open(crowd.find(c => c.n === n)); labels.append(el);
-    return { g, n, el, home: new T.Vector3(n.at[0], 0, n.at[1]), goal: null, wait: 1 + Math.random() * 5, talk: false }; });
+    const radius = n.kind === 'mule' || n.kind === 'drone' ? .86 : .55;
+    world.register(g, radius, g.userData.tall-.35);
+    return { g, n, el, radius, home: new T.Vector3(n.at[0], 0, n.at[1]), goal: null, wait: 1 + Math.random() * 5, talk: false }; });
   const me = person(0xff861f); me.position.set(0, 0, 7); me.rotation.y = -.1; land.add(me); me.visible = playable;
+  if (playable) world.register(me, .55, 2.15);
+  const obstacle = (x,z,y = 0) => world.hit(x,z,y,.55,me);
   const wing = (s) => { const g = model('wing' + s, () => M.wingParts(s)); g.position.set(0, 1.4, -0.42); me.add(g); return g; };
   const wings = [wing(-1), wing(1)];
   // Plan films: people first, then the machines. More than half of the figures outdoors are robots.
@@ -184,10 +196,18 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   // ------------------------------------------------------------ shifts
   let shift = null;
   function endShift() { if (!shift) return; for (const o of shift.items) land.remove(o); for (const o of shift.goods) o.userData.halo.geometry.dispose(); shift.spot.geometry.dispose(); goal = null; for (const el of shift.tags) el.remove(); for (const o of shift.held) me.remove(o); land.remove(shift.beacon, shift.spot); shift.beacon.geometry.dispose(); shift.beacon.material.dispose(); shift = null; onHud(''); }
-  const free = (x, z) => Math.hypot(x, z) < 30 && ![...built, [-17, 24], [-8.5, 17.5]].some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 4.6) && !racks.some((k) => Math.hypot(k.x - x, k.z - z) < 2.4);
+  const free = (x, z) => Math.hypot(x, z) < 30 && !obstacle(x,z) && ![...built, [-17, 24], [-8.5, 17.5]].some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 4.6) && !racks.some((k) => Math.hypot(k.x - x, k.z - z) < 2.4);
   function startShift(id) {
     endShift(); explore(); pitch = .46; const j = JOBS[id], a0 = Math.random() * 6.28;
     const items = Array.from({ length: 4 }, (_, i) => { let x, z, n = 0; do { const a = a0 + i * 1.57 + Math.random() * 0.6 + n * 0.1, r = 7 + Math.random() * 8; x = j.door[0] * 0.4 + Math.cos(a) * r; z = j.door[1] * 0.4 + Math.sin(a) * r; } while (!free(x, z) && ++n < 60);
+      if (!free(x,z)) {
+        // Fall back to the open plaza, avoiding any crew in the way.
+        for (let k = 0; k < 12; k++) {
+          x = 3*Math.cos(i*1.57+k*.5);
+          z = 3*Math.sin(i*1.57+k*.5);
+          if (free(x,z)) break;
+        }
+      }
       const o = model('item' + id, M.ITEMS[id]); o.position.set(x, j.fly ? 4 + Math.random() * 3.5 : 0.95, z); o.userData.y = o.position.y; o.userData.halo = mesh(new T.RingGeometry(0.85, 1, 28), haloMat, x, 0.06, z); o.userData.halo.rotation.x = -Math.PI / 2; o.scale.setScalar(1.15); land.add(o, o.userData.halo); return o; });
     // Keep one pickup in the player's field of view whenever the path is clear.
     for (const distance of [5, 7, 3.5]) {
@@ -215,15 +235,9 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     if (!shift) return;
     const target = item || shift.goods.filter(o => o.visible).sort((a,b) =>
       a.position.distanceToSquared(me.position)-b.position.distanceToSquared(me.position))[0] || shift.spot;
-    goal = target.position.clone();
-    goal.y = Math.max(0,goal.y-1);
-    if (calm.matches) {
-      // Skip automatic travel for visitors who prefer reduced motion.
-      me.position.copy(goal); vy = 0; goal = null;
-    } else {
-      const bearing = Math.atan2(me.position.x-goal.x,me.position.z-goal.z);
-      goal.bearing = Math.atan2(Math.sin(bearing-yaw), Math.cos(bearing-yaw))+yaw;
-    }
+    const end = target.position.clone();
+    end.y = Math.max(0, end.y-1);
+    travelTo(end, true);
     canvas.focus({preventScroll:true});
   }
 
@@ -231,6 +245,23 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   const keys = new Set();
   let goal = null, vy = 0, flying = false, yaw = playable ? .55 : 0, pitch = playable ? .09 : .36, dist = 6.75, drag = null, step = 0;
   let intro = playable, framing = intro ? 1 : 0;
+  function travelTo(end, guided = false, retries = 2) {
+    const p = me.position;
+    // Prefer paths that remain clear when we glide down. A player already
+    // standing on a roof needs to be able to walk off it.
+    const level = obstacle(p.x,p.z) ? p.y : 0;
+    const path = route(p, end, (x,z) => obstacle(x,z,level));
+    goal = null;
+    if (!path.length) return;
+    if (guided && calm.matches) {
+      const stop = path.at(-1);
+      p.set(stop.x, Math.max(end.y, height(stop.x,stop.z), obstacle(stop.x,stop.z)?.top ?? 0), stop.z);
+      vy = 0;
+      return;
+    }
+    goal = { path, end, guided, retries, stalled:0, face:guided };
+  }
+
   function explore() {
     if (!intro) return;
     intro = false; pitch = .34; onExplore();
@@ -258,7 +289,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   }
   const ray = new T.Raycaster();
   on(canvas, 'pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, far: 0, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
-  on(canvas, 'pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6) { explore(); if (goal) delete goal.bearing; yaw -= dx * 0.006; pitch = Math.min(1.2, Math.max(-.12, pitch + dy * 0.005)); } });
+  on(canvas, 'pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6) { explore(); if (goal) goal.face = false; yaw -= dx * 0.006; pitch = Math.min(1.2, Math.max(-.12, pitch + dy * 0.005)); } });
   on(canvas, 'pointercancel', () => { drag = null; });
   on(canvas, 'pointerup', (e) => { const d = drag; drag = null; if (!d || d.far > 6 || !playable) return;
     const r = canvas.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
@@ -269,7 +300,16 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     }
     const hit = ray.intersectObjects(crowd.map((c) => c.g), true)[0];
     if (hit) { let o = hit.object; while (o && !o.userData.npc) o = o.parent; const c = crowd.find((c) => c.g === o); if (c) return open(c); }
-    const dir = ray.ray.direction, y = ray.ray.origin.y; if (dir.y < -0.02) { explore(); const t = y / -dir.y; goal = new T.Vector3(ray.ray.origin.x + dir.x * t, 0, ray.ray.origin.z + dir.z * t); if (goal.length() > 44) goal.setLength(44); goal.x = Math.min(goal.x,38); } });
+    const dir = ray.ray.direction, y = ray.ray.origin.y;
+    if (dir.y < -.02) {
+      explore();
+      const end = ray.ray.origin.clone().addScaledVector(dir, y/-dir.y);
+      end.y = 0;
+      if (end.length() > 44) end.setLength(44);
+      end.x = Math.min(end.x,38);
+      travelTo(end);
+    }
+  });
 
   // ------------------------------------------------------------ loop
   const fog = new T.Fog(SKY, 15, 139), clock = new T.Clock(), v = new T.Vector3(), look = new T.Vector3(0, 2.18, 7);
@@ -296,31 +336,74 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
       framing += ((intro ? 1 : 0) - framing) * (calm.matches ? 1 : Math.min(1,dt*9));
       dist = 10.5 - framing * 3.75;
       cam.setViewOffset(width,heightPx,wide ? -width*.135*framing : 0,0,width,heightPx);
-      if (goal?.bearing != null) yaw += (goal.bearing-yaw) * Math.min(1,dt*4);
-      const f = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0), s = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0); let mx = 0, mz = 0;
-      if (f || s) { mx = -Math.sin(yaw) * f + Math.cos(yaw) * s; mz = -Math.cos(yaw) * f - Math.sin(yaw) * s; }
-      else if (goal) { mx = goal.x - me.position.x; mz = goal.z - me.position.z; if (Math.hypot(mx, mz) < 0.4) { if (!goal.y || Math.abs(me.position.y-goal.y)<.35) goal = null; mx = mz = 0; } }
-      const m = Math.hypot(mx, mz), up = keys.has('up') || flying, speed = me.position.y > 0.3 ? 9 : 6;
-      if (m) { const travel = goal ? Math.min(m, speed*dt) : speed*dt; me.position.x += mx/m*travel; me.position.z += mz/m*travel; const want = Math.atan2(mx, mz); me.rotation.y += Math.atan2(Math.sin(want - me.rotation.y), Math.cos(want - me.rotation.y)) * Math.min(1, dt * 10); step += dt * 7; }
-      const d = Math.hypot(me.position.x, me.position.z); if (d > 45) { me.position.x *= 45 / d; me.position.z *= 45 / d; }
-      if (me.position.x > 38) me.position.x = 38;
+      const input = drive(keys, yaw, dt);
+      yaw = input.yaw;
+      const p = me.position, up = keys.has('up') || flying;
+      const x0 = p.x, z0 = p.z, speed = p.y > .3 ? 9 : 6;
+      if (input.forward || input.turn) {
+        // The suit faces local +Z. Backing up keeps the same heading.
+        me.rotation.y = yaw + Math.PI;
+        world.move(me, input.x*speed*dt, input.z*speed*dt);
+      } else if (goal) {
+        const next = goal.path[0], dx = next.x-p.x, dz = next.z-p.z;
+        const distance = Math.hypot(dx,dz);
+        if (distance < .025) {
+          if (goal.path.length > 1) goal.path.shift();
+          else if (!goal.end.y || Math.abs(p.y-goal.end.y) < .35) goal = null;
+        } else {
+          const facing = Math.atan2(dx,dz);
+          const angle = a => Math.atan2(Math.sin(a),Math.cos(a));
+          if (goal.face) yaw += angle(facing-Math.PI-yaw)*Math.min(1,dt*4);
+          me.rotation.y += angle(facing-me.rotation.y)*Math.min(1,dt*10);
+          const k = Math.min(1,speed*dt/distance);
+          world.move(me, dx*k, dz*k);
+          // A new building or a wandering crew member may have cut off the route.
+          const progress = distance - Math.hypot(next.x-p.x,next.z-p.z);
+          goal.stalled = progress < dt*.3 ? goal.stalled+dt : 0;
+          if (goal.stalled > .25) {
+            if (goal.retries) travelTo(goal.end, goal.guided, goal.retries-1);
+            else goal = null;
+          }
+        }
+      }
+      const moved = Math.hypot(p.x-x0,p.z-z0);
+      step += moved * 7/6 * (input.forward < 0 ? -1 : 1);
       // 1.35 m/s2 of gravity and air four times as dense as Earth's: strapped-on wings work.
       vy += (up ? 5.5 : -1.35) * dt; vy = Math.max(-2.6, Math.min(4.2, vy)); me.position.y += vy * dt;
-      if (goal?.y && !up) {
+      if (goal?.end.y && !up) {
         vy = 0;
-        me.position.y += Math.max(-4*dt,Math.min(4*dt, goal.y-me.position.y));
+        me.position.y += Math.max(-4*dt,Math.min(4*dt, goal.end.y-me.position.y));
       }
-      const floor = height(me.position.x, me.position.z); if (me.position.y <= floor) { me.position.y = floor; vy = 0; } if (me.position.y > 16) { me.position.y = 16; vy = Math.min(0, vy); }
-      const air = me.position.y > floor + 0.2; stride(me, step, m && !air ? 0.7 : 0.08);
+      const floor = Math.max(height(p.x,p.z), obstacle(p.x,p.z,p.y-.001)?.top ?? -Infinity);
+      if (p.y <= floor) { p.y = floor; vy = 0; }
+      if (p.y > 16) { p.y = 16; vy = Math.min(0, vy); }
+      const air = me.position.y > floor + 0.2; stride(me, step, moved && !air ? 0.7 : 0);
       me.userData.shadow.position.y = floor + 0.03 - me.position.y; me.userData.shadow.scale.setScalar(0.75 + (me.position.y - floor) * 0.06);
       wings.forEach((w, i) => { w.visible = air; w.rotation.z = (i ? 1 : -1) * (air ? (up ? Math.sin(t * 9) * 0.6 : 0.2) : -1.2); });
       if (shift) {
         shift.goods.forEach((o) => { if (o.visible) { if (!calm.matches) o.rotation.y = t * 0.6; if (!calm.matches) o.position.y = o.userData.y + Math.sin(t * 2 + o.position.x) * 0.1; if (o.position.distanceTo(v.copy(me.position).setY(me.position.y + 1)) < 2.1) { pick(o); goal = null; hud(); shift.beacon.visible = shift.got === 4; } } });
         if (shift.got === 4 && Math.hypot(me.position.x - JOBS[shift.id].door[0], me.position.z - JOBS[shift.id].door[1]) < 1.9) { const id = shift.id; endShift(); onShiftDone(id); }
       }
-      for (const c of crowd) { if (c.talk || (intro && c.n.id === "ines")) { stance(c.g, t, false); continue; }
-        if (c.goal) { v.copy(c.goal).sub(c.g.position); v.y = 0; const d = v.length(); if (d < 0.2) { c.goal = null; c.wait = 3 + Math.random() * 7; } else { c.g.position.addScaledVector(v, 1.3 * dt / d); c.g.rotation.y = Math.atan2(v.x, v.z); } }
-        else if (!calm.matches && (c.wait -= dt) < 0) c.goal = new T.Vector3(c.home.x + Math.random() * 6 - 3, 0, c.home.z + Math.random() * 6 - 3); stance(c.g, t, !!c.goal); }
+      for (const c of crowd) {
+        if (c.talk || (intro && c.n.id === 'ines')) { stance(c.g,t,false); continue; }
+        if (c.goal) {
+          v.copy(c.goal).sub(c.g.position);
+          const d = Math.hypot(v.x,v.z);
+          if (d < .2) {
+            c.goal = null; c.wait = 3 + Math.random()*7;
+          } else {
+            const k = Math.min(1,1.3*dt/d);
+            world.move(c.g,v.x*k,v.z*k,c.radius);
+            if (dt && Math.hypot(c.goal.x-c.g.position.x,c.goal.z-c.g.position.z) >= d-.01*dt) {
+              c.goal = null; c.wait = 2;
+            }
+            c.g.rotation.y = Math.atan2(v.x,v.z);
+          }
+        } else if (!calm.matches && (c.wait -= dt) < 0) {
+          c.goal = new T.Vector3(c.home.x + Math.random()*6-3, 0, c.home.z + Math.random()*6-3);
+        }
+        stance(c.g,t,!!c.goal);
+      }
       look.lerp(v.copy(me.position).setY(me.position.y + 1.38 + framing*.8), calm.matches ? 1 : Math.min(1, dt * 7));
       cam.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * dist, Math.max(0.6, look.y + Math.sin(pitch) * dist), look.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     } else {

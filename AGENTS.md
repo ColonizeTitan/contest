@@ -4,33 +4,35 @@ Cloudflare Pages accepts the contents of `site/` directly. No compilation or ZIP
 is required. Only create a ZIP for a requested archive or manual dashboard upload.
 Run commands from the repository root.
 
+## Open a pull request and wait for review
+
+Never push directly to `main`, including for documentation changes. Push a
+feature branch and open a non-draft pull request against `main`. Branch
+pushes are for review and must not trigger a deployment.
+
+1. Test locally, inspect the diff, and push only the intended commits. Link
+   the PR and describe the behavior changes and tests.
+2. After opening the PR and after each new push, check GitHub for automatic
+   reviews, comments, and checks on the latest head SHA. If an automatic
+   review does not start, request one with `@codex review` in a PR comment.
+3. Wait for review to finish before merging or deploying. Read the feedback,
+   address actionable findings, retest, and obtain review of any new commits.
+   Passing tests, a pending reaction, and silence do not count as review.
+   If review is missing or outstanding issues remain, keep the PR open,
+   report the status and findings, and leave the deployment unchanged.
+4. Merge through GitHub only when authorized, review is complete, and
+   required checks pass. Verify the reviewed head SHA before merging.
+
 ## Keep GitHub and Cloudflare Pages in sync
 
-Never deploy without pushing to the repository, and never push without deploying.
-Treat the two actions as one release, including documentation-only changes.
-If the target or permission for either action is unclear, ask before doing either.
+For an authorized production release, fetch `origin/main` after the merge.
+Verify the PR is included, test the clean checkout of the merged revision,
+and deploy from that exact SHA. For a requested preview, use the reviewed
+PR head. Record the previous deployment for rollback before publishing.
 
-1. Test locally, commit all intended changes, and verify that the working tree
-   is clean. Record the commit SHA and the current Pages deployment for rollback.
-2. Push the commit to the corresponding GitHub branch (`main` for production)
-   and verify the remote branch points to that SHA. If the push fails, stop
-   before deploying.
-3. Deploy `site/` from that same commit to the matching Pages environment.
-   Verify the target URL and check the Pages deployment source against the
-   pushed SHA. Report both the GitHub commit and the Pages deployment URL.
-
-If deployment or verification fails after the push, retry safely. Report any
-remaining mismatch immediately with the affected SHA and deployment URL.
-Keep the release open until both sides match and verification passes.
-
-## Check for automatic code reviews
-
-After every push, check the pushed commits on GitHub for automated review
-comments, check runs, and reviews on any associated pull request. Recheck
-after deployment to allow time for asynchronous reviews. Report the review
-status, link to any findings, and flag unresolved issues. If no review appears,
-say so explicitly. Passing tests or a successful deployment do not confirm
-that a review ran.
+Check the Pages deployment source against the intended SHA. If deployment
+or verification fails, retry safely and report any remaining mismatch.
+Report the PR, review status, GitHub commit, and deployment URL.
 
 ## Before deployment
 
