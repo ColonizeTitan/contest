@@ -1,7 +1,7 @@
-import { icon } from './icons.js';
+import { icon } from './icons.js?v=10';
 import * as Sim from './sim.js';
 import * as Story from './story.js';
-import { STORY, PEOPLE, INTRO } from './content.js';
+import { STORY, PEOPLE, INTRO } from './content.js?v=10';
 import { makeGrants } from './grants.js';
 
 // ---------------------------------------------------------------- basics
@@ -70,7 +70,7 @@ function chart(el, { rows, kind, y, label, tip }) {
 
 // ---------------------------------------------------------------- shared settlement
 let live = []; // things to destroy when the page changes
-let Town = null; const town3d = async () => Town ||= await import('./town.js');
+let Town = null; const town3d = async () => Town ||= await import('./town.js?v=10');
 const JOB_NAMES = { homes: ['Homes', 'Raise a dome'], food: ['Greenhouse', 'Plant a bed'], power: ['Reactor', 'Service the reactor'], ice: ['Ice works', 'Haul ice'], fuel: ['Methane plant', 'Fill the tanks'], science: ['Science mast', 'Catch air samples'] };
 const STAGES = [3, 10, 30, 80, 200]; // shifts that add a building; every job starts with one
 

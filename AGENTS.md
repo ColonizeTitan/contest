@@ -4,6 +4,25 @@ Cloudflare Pages accepts the contents of `site/` directly. No compilation or ZIP
 is required. Only create a ZIP for a requested archive or manual dashboard upload.
 Run commands from the repository root.
 
+## Keep GitHub and Cloudflare Pages in sync
+
+Never deploy without pushing to the repository, and never push without deploying.
+Treat the two actions as one release, including documentation-only changes.
+If the target or permission for either action is unclear, ask before doing either.
+
+1. Test locally, commit all intended changes, and verify that the working tree
+   is clean. Record the commit SHA and the current Pages deployment for rollback.
+2. Push the commit to the corresponding GitHub branch (`main` for production)
+   and verify the remote branch points to that SHA. If the push fails, stop
+   before deploying.
+3. Deploy `site/` from that same commit to the matching Pages environment.
+   Verify the target URL and check the Pages deployment source against the
+   pushed SHA. Report both the GitHub commit and the Pages deployment URL.
+
+If deployment or verification fails after the push, retry safely. Report any
+remaining mismatch immediately with the affected SHA and deployment URL.
+Keep the release open until both sides match and verification passes.
+
 ## Before deployment
 
 - Deploy only when the user requests it. Clarify the target if ambiguous.

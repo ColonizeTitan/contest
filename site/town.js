@@ -1,7 +1,7 @@
 // The 3D settlement and the transit ship. One instance per visible view.
 import * as T from './vendor/three.js';
-import { titanSky, ridges } from './sky.js';
-import * as M from './models.js';
+import { titanSky, ridges } from './sky.js?v=10';
+import * as M from './models.js?v=10';
 
 export const JOBS = {
   homes:   { name: 'Homes',         verb: 'Raise a dome',       item: 'panels',         at: [-15, -8],  door: [-10, -4],  color: 0xe9e2f2 },
