@@ -14,10 +14,10 @@ export const STORY = {
 const n = (x) => x.toLocaleString('en-US');
 const back = ['Something else.', 'start'], bye = ['Goodbye.', null];
 export const PEOPLE = [
-  { id: 'ines', name: 'Ines', role: 'Navigation and communications', suit: 0x7a5fb0, at: [4, 13], talk: {
+  { id: 'ines', name: 'Ines', role: 'Navigation and communications', suit: 0x7a5fb0, at: [.35, 1.8], talk: {
     start: { say: (c) => `You made it down. ${n(c.boarded)} ${c.boarded === 1 ? 'person has' : 'people have'} boarded so far. Do you need directions, or a radio?`, go: [['How do I call home?', 'radio'], ['What should I do here?', 'todo'], ['Are you a robot?', 'robot'], bye] },
     radio: { say: 'Send a message and wait. One way takes between 68 and 90 minutes, so nobody on Earth can talk you through an emergency. That is why the plans need a clinic.', go: [back, bye] },
-    todo: { say: 'Work a shift. Every shift goes into the same total for everyone, and the settlement grows from it. Then write a plan that would keep these people alive.', go: [['Where are the plans?', null, '#/plans'], back, bye] },
+    todo: { say: 'Try a shift to help the whole town grow. Or create a plan for the contest and see how many people survive 30 years.', go: [['Where are the plans?', null, '#/plans'], back, bye] },
     robot: { say: 'No. I checked.', go: [['And the others?', 'others'], back, bye] },
     others: { say: 'Most of them. A blue light means that a person indoors is driving. A green light means that it makes up its own mind.', go: [back, bye] } } },
   { id: 'tomas', name: 'Tomás', role: 'Reactor engineer', kind: 'remote', suit: 0xf4d06f, at: [16, -8], talk: {

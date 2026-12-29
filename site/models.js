@@ -5,7 +5,8 @@ import * as T from './vendor/three.js';
 
 const PI = Math.PI, TAU = 2 * PI;
 export const mats = () => ({
-  body: new T.MeshLambertMaterial({ vertexColors: true }),
+  body: new T.MeshStandardMaterial({ vertexColors: true, roughness: .68 }),
+  visor: new T.MeshStandardMaterial({ color: 0x1c233b, roughness: .21, emissive: 0x151120 }),
   lit: new T.MeshLambertMaterial({ color: 0xffd98a, emissive: 0xffc45a, emissiveIntensity: 1 }), // windows and lamps
   grow: new T.MeshLambertMaterial({ color: 0xc77bd6, emissive: 0xb04fc8, emissiveIntensity: 0.75, side: T.DoubleSide }), // plant lamps
   pane: new T.MeshLambertMaterial({ color: 0xe0b4ea, emissive: 0xb04fc8, emissiveIntensity: 0.35, side: T.DoubleSide, transparent: true, opacity: 0.34, depthWrite: false }),
@@ -25,9 +26,9 @@ export function bake(parts) {
   return Object.entries(by).map(([m, b]) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); return [m, g]; });
 }
 const memo = new Map(), once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
-const box = (w, h, d) => once(`b${w},${h},${d}`, () => new T.BoxGeometry(w, h, d)), ball = (r, a = 14, b = 10) => once(`s${r},${a},${b}`, () => new T.SphereGeometry(r, a, b));
-const cyl = (a, b, h, n = 12) => once(`c${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n)), pill = (r, l, n = 10) => once(`p${r},${l},${n}`, () => new T.CapsuleGeometry(r, l, 4, n));
-const ring = (R, r, n = 24, arc = TAU) => once(`t${R},${r},${n},${arc}`, () => new T.TorusGeometry(R, r, 6, n, arc)), cone = (r, h, n = 12) => once(`k${r},${h},${n}`, () => new T.ConeGeometry(r, h, n)), rock = (r, d = 0) => once(`i${r},${d}`, () => new T.IcosahedronGeometry(r, d));
+const box = (w, h, d) => once(`b${w},${h},${d}`, () => new T.BoxGeometry(w, h, d)), ball = (r, a = 14, b = 10) => once(`s${r},${a},${b}`, () => new T.SphereGeometry(r, r >= .1 ? a*2 : a, r >= .1 ? b*2 : b));
+const cyl = (a, b, h, n = 12) => once(`c${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n >= 10 ? n*2 : n)), pill = (r, l, n = 10) => once(`p${r},${l},${n}`, () => new T.CapsuleGeometry(r, l, 7, n*2));
+const ring = (R, r, n = 24, arc = TAU) => once(`t${R},${r},${n},${arc}`, () => new T.TorusGeometry(R, r, 8, n*2, arc)), cone = (r, h, n = 12) => once(`k${r},${h},${n}`, () => new T.ConeGeometry(r, h, n)), rock = (r, d = 0) => once(`i${r},${d}`, () => new T.IcosahedronGeometry(r, d));
 const around = (n, f, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + i * TAU / n; return f(Math.cos(a), Math.sin(a), a, i); }).flat();
 const rod = (a, b, r, col, n = 6) => { const v = new T.Vector3(...b).sub(new T.Vector3(...a)), L = v.length(), o = new T.Object3D(); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()); // a bar between two points
   return [cyl(r, r, 1, n), col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, o.rotation.x, o.rotation.y, o.rotation.z, 1, L, 1]; };
@@ -68,10 +69,45 @@ export const ITEM_NAMES = { homes: 'Dome panel', food: 'Seed tray', power: 'Fuel
 export const personBody = (suit) => { const trim = mix(suit, 0.55); return [
   [pill(0.33, 0.52, 14), suit, 0, 1.02, 0], [cyl(0.345, 0.345, 0.1, 14), trim, 0, 0.82, 0], [box(0.13, 0.1, 0.06), METAL, 0, 0.82, 0.33], [box(0.36, 0.26, 0.12), DARK, 0, 1.17, 0.28], [box(0.12, 0.09, 0.03), ['glow', 0x8fe3c0], -0.08, 1.2, 0.345], [box(0.05, 0.05, 0.03), ['glow', 0xffc45a], 0.06, 1.22, 0.345], [box(0.05, 0.05, 0.03), ['glow', 0xf08a78], 0.13, 1.22, 0.345],
   ...[-1, 1].flatMap((s) => [[ball(0.17, 10, 8), trim, s * 0.36, 1.36, 0], [cyl(0.035, 0.035, 0.42, 6), DARK, s * 0.2, 1.3, 0.2, 0.5, 0, s * 0.35]]), [ring(0.24, 0.06, 18), METAL, 0, 1.47, 0, PI / 2],
-  [ball(0.34, 18, 14), SHELL, 0, 1.76, 0], [ball(0.275, 16, 12), 0x2e2350, 0, 1.76, 0.1, 0, 0, 0, 1, 0.86, 1], [ring(0.275, 0.028, 20), METAL, 0, 1.76, 0.17, 0, 0, 0, 1, 0.86, 1], [ball(0.05, 8, 6), ['glow', 0xd9c8ff], -0.1, 1.86, 0.33, 0, 0, 0.5, 1.7, 0.7, 0.3], ...[-1, 1].map((s) => [cyl(0.07, 0.07, 0.05, 10), trim, s * 0.33, 1.76, 0, 0, 0, PI / 2]),
+  // Sealed helmet, inset panoramic visor and radio earpieces.
+  [ball(.355,24,16), SHELL,0,1.78,0],
+  [ball(.321,24,16), DARK,0,1.77,.122,0,0,0,1,.81,.9],
+  [ball(.31,24,16), 'visor',0,1.77,.147,0,0,0,1,.78,.9],
+  [ball(.056,10,6),['glow',0xffdfb4],.147,1.874,.365,-.39,.44,-.25,1.52,.36,.18],
+  [ball(.019),['glow',0xfff2d4],.037,1.897,.383],
+  ...[-1,1].flatMap(s => [
+    [cyl(.131,.131,.056,20),DARK,s*.333,1.772,0,0,0,PI/2],
+    [cyl(.107,.107,.055,20),suit,s*.36,1.772,0,0,0,PI/2],
+    [cyl(.068,.068,.058,18),METAL,s*.366,1.772,0,0,0,PI/2],
+    [ring(.075,.014,18),DARK,s*.39,1.772,0,0,PI/2],
+    [ball(.05),METAL,s*.223,1.05,.271],
+    rod([s*.22,1.05,.273],[s*.31,.94,.185],.026,POST,10),
+    rod([s*.31,.94,.185],[s*.36,.96,-.32],.026,POST,10),
+    [box(.08,.28,.29),WHITE,s*.312,.78,0],
+    [box(.086,.066,.29),DARK,s*.312,.84,0],
+    [box(.1,.13,.26),suit,s*.258,1.15,-.435],
+    [cyl(.1,.1,.063,16),DARK,s*.13,1.2,-.56],
+    [cyl(.1,.1,.063,16),suit,s*.13,.982,-.56]
+  ]),
+  [ring(.28,.035,32),DARK,0,1.51,0,PI/2],
+  ...[-.1,-.05,0,.05,.1].map(x=>[box(.022,.032,.02),METAL,x,1.114,.343]),
+  [box(.42,.09,.07),DARK,0,1.16,-.653],
+  [box(.25,.03,.08),['glow',0x72eaff],0,1.16,-.652],
   [box(0.52, 0.66, 0.24), 0xd8cfe6, 0, 1.13, -0.4], [box(0.44, 0.08, 0.26), trim, 0, 1.36, -0.4], ...[-0.13, 0.13].flatMap((x) => [[pill(0.095, 0.4, 8), METAL, x, 1.1, -0.56], [cyl(0.03, 0.03, 0.1, 6), DARK, x, 1.46, -0.52]]), [box(0.08, 0.04, 0.02), ['glow', 0xff8a70], 0, 0.86, -0.53]]; };
-export const arm = (suit) => [[pill(0.105, 0.38, 8), suit, 0, -0.24, 0], [cyl(0.118, 0.118, 0.07, 10), mix(suit, 0.55), 0, -0.26, 0], [cyl(0.115, 0.125, 0.08, 10), METAL, 0, -0.47, 0], [ball(0.12, 9, 7), DARK, 0, -0.57, 0.01]];
-export const leg = (suit) => [[pill(0.13, 0.36, 8), suit, 0, -0.26, 0], [box(0.17, 0.13, 0.08), mix(suit, 0.55), 0, -0.26, 0.1], [cyl(0.145, 0.15, 0.09, 10), METAL, 0, -0.5, 0], [box(0.22, 0.17, 0.34), DARK, 0, -0.63, 0.05]];
+export const arm = (suit) => [
+  [ball(.143),SHELL,0,-.054,0],
+  [cyl(.133,.131,.058),mix(suit,.64),0,-.133,0],
+  [cyl(.124,.124,.045),WHITE,0,-.204,0],
+  [cyl(.116,.116,.046),DARK,0,-.415,0],
+  [ball(.054),POST,0,-.55,.109],
+  [pill(0.105, 0.38, 8), suit, 0, -0.24, 0], [cyl(0.118, 0.118, 0.07, 10), mix(suit, 0.55), 0, -0.26, 0], [cyl(0.115, 0.125, 0.08, 10), METAL, 0, -0.47, 0], [ball(0.12, 9, 7), DARK, 0, -0.57, 0.01]];
+export const leg = (suit) => [
+  [cyl(.14,.14,.052),WHITE,0,-.135,0],
+  [ball(.124),POST,0,-.27,.048],
+  [box(.21,.099,.09),METAL,0,-.26,.14],
+  [box(.255,.055,.385),POST,0,-.709,.046],
+  [ball(.12),DARK,0,-.63,.16,0,0,0,1,.65,.75],
+  [pill(0.13, 0.36, 8), suit, 0, -0.26, 0], [box(0.17, 0.13, 0.08), mix(suit, 0.55), 0, -0.26, 0.1], [cyl(0.145, 0.15, 0.09, 10), METAL, 0, -0.5, 0], [box(0.22, 0.17, 0.34), DARK, 0, -0.63, 0.05]];
 // Tools that show what a person does: on the body, in the left hand and in the right hand.
 export const KIT = {
   ines: { body: [rod([0.2, 1.45, -0.42], [0.24, 2.3, -0.48], 0.018, METAL), [ball(0.05, 8, 6), ['glow', 0xff8a70], 0.24, 2.32, -0.48], [cone(0.2, 0.12, 14), SHELL, -0.18, 1.6, -0.45, 1.9, 0, 0]], left: [[box(0.34, 0.26, 0.04), DARK, 0.05, -0.62, 0.16, -0.7], [box(0.29, 0.21, 0.02), ['glow', 0x9fd8ff], 0.05, -0.605, 0.178, -0.7]] },
@@ -87,14 +123,26 @@ export const wingParts = (s) => [[box(1.95, 0.05, 0.12), WHITE, s * 1.1, 0.02, 0
 
 // ---------------------------------------------------------------- buildings. They stand on legs, because warm floors would melt the ice below.
 export const UNITS = {
-  homes(i) { const r = 2.5 - (i % 3) * 0.3; return [...legs(r * 0.75, 0.9), [cyl(r, r * 0.94, 0.35, 24), DECK, 0, 1, 0], [ring(r, 0.07, 32), METAL, 0, 1.18, 0, PI / 2], [once('dome' + r, () => new T.SphereGeometry(r * 0.96, 24, 10, 0, TAU, 0, PI / 2)), WHITE, 0, 1.15, 0],
+  homes(i) { const r = 2.5 - (i % 3) * 0.3; return [
+    ...around(16,(c,s,a,i)=>[
+      [box(.11,.17,.38),i%2 ? METAL : WHITE,c*r,.99,s*r,0,-a],
+      [box(.12,.045,.23),'lit',c*r,.99,s*r,0,-a]
+    ]),
+    [ring(r*.965,.045,48),DECK,0,1.42,0,PI/2],
+    [ring(r*.48,.048,36),METAL,0,1.15+r*.835,0,PI/2],
+    ...[-1,1].flatMap(s=>[
+      [box(.15,1.2,.2),0xd96636,s*.495,1.715,r+.655],
+      [box(.05,.41,.05),'lit',s*.488,1.81,r+.768],
+      ...[0,1,2,3].map(k=>rod([s*.56,.96-k*.25,r+.87+k*.32],[s*.56,1.68-k*.25,r+.87+k*.32],.025,POST))
+    ]),
+    ...legs(r * 0.75, 0.9), [cyl(r, r * 0.94, 0.35, 24), DECK, 0, 1, 0], [ring(r, 0.07, 32), METAL, 0, 1.18, 0, PI / 2], [once('dome' + r, () => new T.SphereGeometry(r * 0.96, 64, 28, 0, TAU, 0, PI / 2)), WHITE, 0, 1.15, 0],
     ...[0, 1, 2, 3].map((k) => [ring(r * 0.965, 0.045, 24, PI), 0xb9a8d6, 0, 1.15, 0, 0, k * PI / 4 + 0.39, 0]), [ring(r * 0.76, 0.045, 28), 0xb9a8d6, 0, 1.15 + r * 0.59, 0, PI / 2],
     ...around(8, (c, s, a, k) => k === 0 ? [] : [[ball(0.3, 10, 8), 'lit', c * r * 0.87, 1.15 + r * 0.32, s * r * 0.87, 0, 0, 0, 1, 1, 1], [ring(0.3, 0.05, 14), DECK, c * r * 0.925, 1.15 + r * 0.34, s * r * 0.925, 0, PI / 2 - a, 0]], PI / 2),
     [cyl(0.75, 0.75, 1.1, 14), WHITE, 0, 1.75, r + 0.15, PI / 2], [ring(0.75, 0.08, 18), 0x7a5fb0, 0, 1.75, r + 0.7], [box(0.8, 1.1, 0.06), DARK, 0, 1.68, r + 0.71], [box(0.05, 1, 0.08), METAL, 0, 1.68, r + 0.72], [box(0.4, 0.08, 0.08), 'lit', 0, 2.32, r + 0.76], // airlock
     ...[0, 1, 2, 3].map((k) => [box(1.1, 0.08, 0.34), METAL, 0, 0.95 - k * 0.25, r + 0.9 + k * 0.32]), ...[-0.58, 0.58].map((x) => rod([x, 1.75, r + 0.85], [x, 0.85, r + 1.95], 0.03, WARN)),
     [cyl(0.32, 0.4, 0.25, 12), DECK, 0, 1.12 + r * 0.96, 0], ...(i % 2 ? [[cone(0.42, 0.22, 16), SHELL, 0.1, 1.62 + r * 0.96, 0, 2.6, 0.5, 0], rod([0, 1.2 + r * 0.96, 0], [0.1, 1.62 + r * 0.96, 0], 0.03, METAL)] : [rod([0, 1.2 + r * 0.96, 0], [0, 2.2 + r * 0.96, 0], 0.025, METAL), [ball(0.07, 8, 6), ['glow', 0xff8a70], 0, 2.24 + r * 0.96, 0]])]; },
-  food() { return [...legs(1.2, 0.9), ...[-2.9, 2.9].flatMap((x) => [-1, 1].map((s) => [cyl(0.09, 0.09, 0.9, 6), POST, x, 0.45, s])), [box(7.2, 0.3, 2.9), DECK, 0, 0.95, 0], [once('vault', () => new T.CylinderGeometry(1.35, 1.35, 7, 16, 1, true, 0, PI)), 'pane', 0, 1, 0, 0, 0, PI / 2],
-    ...[-3, -2, -1, 0, 1, 2, 3].map((k) => [ring(1.38, 0.06, 16, PI), WHITE, k * 1.12, 1, 0, 0, PI / 2]), [box(7, 0.07, 0.07), WHITE, 0, 2.38, 0], ...[-1, 1].map((s) => [once('end', () => new T.CircleGeometry(1.35, 16, 0, PI)), WHITE, s * 3.5, 1, 0, 0, s * PI / 2]), [box(0.08, 0.95, 0.75), DARK, 3.53, 1.55, 0], [box(0.09, 0.08, 0.4), 'lit', 3.55, 2.13, 0],
+  food() { return [...legs(1.2, 0.9), ...[-2.9, 2.9].flatMap((x) => [-1, 1].map((s) => [cyl(0.09, 0.09, 0.9, 6), POST, x, 0.45, s])), [box(7.2, 0.3, 2.9), DECK, 0, 0.95, 0], [once('vault', () => new T.CylinderGeometry(1.35, 1.35, 7, 40, 1, true, 0, PI)), 'pane', 0, 1, 0, 0, 0, PI / 2],
+    ...[-3, -2, -1, 0, 1, 2, 3].map((k) => [ring(1.38, 0.06, 16, PI), WHITE, k * 1.12, 1, 0, 0, PI / 2]), [box(7, 0.07, 0.07), WHITE, 0, 2.38, 0], ...[-1, 1].map((s) => [once('end', () => new T.CircleGeometry(1.35, 40, 0, PI)), WHITE, s * 3.5, 1, 0, 0, s * PI / 2]), [box(0.08, 0.95, 0.75), DARK, 3.53, 1.55, 0], [box(0.09, 0.08, 0.4), 'lit', 3.55, 2.13, 0],
     [box(6.6, 0.08, 0.16), 'grow', 0, 2.2, 0], ...[-0.75, 0.75].flatMap((z) => [[box(6.6, 0.28, 0.7), WHITE, 0, 1.24, z], [box(6.5, 0.06, 0.6), SOIL, 0, 1.38, z], ...Array.from({ length: 13 }, (_, k) => [ball(0.24, 7, 5), k % 3 ? LEAF : 0x8fd06a, -3 + k * 0.5, 1.5 + (k % 2) * 0.06, z, 0, k, 0, 1, 0.8 + (k * 7 % 5) * 0.12, 1])]),
     ...[1.6, 2.1].map((x) => [cyl(0.22, 0.22, 0.9, 12), 0x6fb4d6, x, 0.5, 1.75]), rod([1.6, 0.95, 1.75], [1.6, 1.1, 1.3], 0.04, METAL)]; },
   power(i) { return [[cyl(1.35, 1.45, 0.25, 20), DECK, 0, 0.12, 0], ...hazard(1.4, 0.2, 24, 0.16), [cyl(0.8, 1.1, 2.2, 18), 0x6a5a80, 0, 1.3, 0], [ball(0.8, 18, 8), 0x7d6c94, 0, 2.55, 0, 0, 0, 0, 1, 0.55, 1], ...[0.7, 1.4, 1.95].map((y) => [ring(1.13 - y * 0.13, 0.06, 24), METAL, 0, y, 0, PI / 2]), [cyl(0.83, 0.83, 0.26, 18), 'lit', 0, 2.36, 0], [cyl(0.2, 0.24, 0.35, 10), METAL, 0, 3.05, 0],
@@ -126,7 +174,7 @@ export const LANDER = () => [[cyl(4, 4.3, 0.3, 32), POST, 0, 0.12, 0], [once('pa
   [box(0.8, 1.15, 0.08), DARK, 0.6, 3.05, 1.42, -0.32, 0.4, 0], ...[-0.22, 0.22].map((x) => rod([0.65 + x, 0.3, 2.2], [0.62 + x, 2.45, 1.7], 0.03, METAL)), ...[0.6, 1, 1.4, 1.8, 2.2].map((y) => [box(0.46, 0.04, 0.05), METAL, 0.64, y, 2.13 - (y - 0.6) * 0.24])];
 export const ROVER = () => [[box(1.9, 0.3, 3.8), DECK, 0, 0.85, 0], ...[-1.35, 0, 1.35].flatMap((z) => [-1.1, 1.1].flatMap((x) => wheel(0.48, 0.36, x, 0.48, z))), ...[-1.35, 0, 1.35].map((z) => rod([-1, 0.5, z], [1, 0.5, z], 0.06, METAL)), [box(1.8, 1.2, 1.5), WHITE, 0, 1.6, 1.05], [box(1.86, 0.12, 1.56), 0x7a5fb0, 0, 2.24, 1.05], [box(1.5, 0.6, 0.06), 0x2e2350, 0, 1.8, 1.81], [box(0.06, 0.5, 0.9), 0x2e2350, 0.91, 1.8, 1.1], [box(0.06, 0.5, 0.9), 0x2e2350, -0.91, 1.8, 1.1],
   ...[-0.65, 0.65].map((x) => [cyl(0.14, 0.14, 0.08, 12), 'lit', x, 1.1, 1.9, PI / 2]), [box(0.5, 0.1, 0.06), RED, 0, 1.05, -1.92], ...[-0.9, 0.9].map((x) => [box(0.06, 0.3, 2), WARN, x, 1.15, -0.85]), ...crate(-0.42, 1.36, -0.4, 0.68, 0xd98be0), ...crate(0.42, 1.36, -0.45, 0.68, 0x86a8d8), ...crate(-0.1, 1.36, -1.3, 0.68, 0xe9c06a), rod([0.7, 2.25, 0.6], [0.7, 3.2, 0.6], 0.03, METAL), [cone(0.32, 0.16, 16), SHELL, 0.7, 3.25, 0.6, 2.4, 0, 0]];
-export const LAMP = () => [[cyl(0.16, 0.2, 0.12, 10), METAL, 0, 0.06, 0], [cyl(0.05, 0.06, 2.6, 8), POST, 0, 1.35, 0], [box(0.5, 0.07, 0.14), POST, 0.2, 2.65, 0], [box(0.34, 0.07, 0.18), 'lit', 0.28, 2.58, 0]];
+export const LAMP = () => [[cyl(0.12, 0.17, 0.24, 14), METAL, 0, 0.06, 0], [cyl(0.05, 0.06, 0.91, 12), POST, 0, .55, 0], [box(0.5, 0.07, 0.14), POST, 0.2, 1.04, 0], [box(0.34, 0.07, 0.18), 'lit', 0.28, .97, 0]];
 export const PIPE = (len) => [[cyl(0.17, 0.17, len, 10), 0xd8cfe6, len / 2, 0.6, 0, 0, 0, PI / 2], ...Array.from({ length: Math.floor(len / 3) + 1 }, (_, k) => [[box(0.12, 0.6, 0.5), POST, 0.4 + k * 3, 0.28, 0], [cyl(0.23, 0.23, 0.1, 12), 0x86a8d8, 1.9 + k * 3, 0.6, 0, 0, 0, PI / 2]]).flat()];
 
 // ---------------------------------------------------------------- the transit ship of a plan. It spins about the z axis; R and thick are drawn sizes, not real ones.
@@ -150,6 +198,12 @@ export function SHIP(p, R, thick) {
 // ---------------------------------------------------------------- robots. A blue light means that a person drives it from indoors; a green light means that it decides for itself.
 const REMOTE = ['glow', 0x7fc4ff], SELF = ['glow', 0x8ff0a8];
 export const remoteBody = (suit) => { const trim = mix(suit, 0.55); return [
+  ...[-1,1].flatMap(s=>[
+    [cyl(.103,.103,.125),trim,s*.24,1.72,0,0,0,PI/2],
+    [cyl(.07,.07,.13),'lit',s*.245,1.72,0,0,0,PI/2],
+    [box(.125,.34,.14),METAL,s*.23,1.21,.127],
+    ...[1.12,1.2,1.28].map(y=>[box(.092,.028,.03),DARK,s*.23,y,.197])
+  ]),
   [box(0.6, 0.5, 0.36), suit, 0, 1.2, 0], [box(0.64, 0.07, 0.4), trim, 0, 1.43, 0], [cyl(0.13, 0.13, 0.2, 12), METAL, 0, 0.9, 0], [box(0.42, 0.16, 0.3), DARK, 0, 0.78, 0], ...[0.86, 0.94].map((y) => [ring(0.135, 0.02, 14), DARK, 0, y, 0, PI / 2]), [box(0.3, 0.22, 0.03), DARK, 0, 1.22, 0.185], [box(0.24, 0.04, 0.02), REMOTE, 0, 1.27, 0.2], [box(0.16, 0.03, 0.02), REMOTE, -0.04, 1.19, 0.2],
   ...[-1, 1].map((s) => [cyl(0.12, 0.12, 0.16, 14), METAL, s * 0.38, 1.35, 0, 0, 0, PI / 2]), [cyl(0.07, 0.09, 0.14, 10), METAL, 0, 1.52, 0], [box(0.46, 0.27, 0.3), SHELL, 0, 1.72, 0], [box(0.4, 0.17, 0.03), DARK, 0, 1.72, 0.155], ...[-0.1, 0.1].flatMap((x) => [[cyl(0.055, 0.055, 0.05, 12), METAL, x, 1.72, 0.18, PI / 2], [ball(0.036, 8, 6), REMOTE, x, 1.72, 0.205]]),
   rod([0.17, 1.84, -0.08], [0.2, 2.3, -0.1], 0.013, METAL), [ball(0.045, 8, 6), REMOTE, 0.2, 2.32, -0.1], [box(0.46, 0.46, 0.2), DARK, 0, 1.18, -0.28], ...[1.05, 1.18, 1.31].map((y) => [box(0.48, 0.03, 0.22), WARN, 0, y, -0.28])]; };

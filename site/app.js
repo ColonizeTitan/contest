@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import * as Sim from './sim.js';
 import * as Story from './story.js';
 import { STORY, PEOPLE, INTRO } from './content.js';
@@ -26,7 +27,15 @@ async function api(path, method = 'GET', body, headers = {}) {
   return d;
 }
 const admin = (path, body) => api('admin/' + path, body ? 'POST' : 'GET', body, { 'X-Admin-Key': adminKey });
-function showWho() { $('#who').textContent = session ? session.name : 'Sign in'; }
+const menu = $('#menu');
+const closeMenu = () => menu.setAttribute('aria-expanded','false');
+menu.onclick = () => menu.setAttribute('aria-expanded', menu.getAttribute('aria-expanded') !== 'true');
+document.addEventListener('click', e => { if (!menu.contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') { closeMenu(); menu.focus(); }
+});
+$('.skip').onclick = e => { e.preventDefault(); main.focus(); };
+function showWho() { $('#who span').textContent = session ? session.name : 'Sign in'; }
 function notice(m) { $('#notice').innerHTML = m ? put(h`<p>${m}</p>`) : ''; }
 async function loadState() {
   try { state = await api('state'); const s = state.settings; notice(s.notice || (!s.open ? 'The contest is closed. You can still read the plans.' : s.deadline ? `Entries close at the end of ${date(s.deadline)} (UTC).` : '')); }
@@ -65,48 +74,161 @@ let Town = null; const town3d = async () => Town ||= await import('./town.js');
 const JOB_NAMES = { homes: ['Homes', 'Raise a dome'], food: ['Greenhouse', 'Plant a bed'], power: ['Reactor', 'Service the reactor'], ice: ['Ice works', 'Haul ice'], fuel: ['Methane plant', 'Fill the tanks'], science: ['Science mast', 'Catch air samples'] };
 const STAGES = [3, 10, 30, 80, 200]; // shifts that add a building; every job starts with one
 
+const guidedPlan = '#/edit/new?base=nixon2026';
 async function home() {
-  main.innerHTML = put(h`<section class="stage" id="stage" aria-label="Shared settlement"><div id="gl" style="position:absolute;inset:0"></div>
-    <div class="hail" id="hail"><button class="x" aria-label="Close this panel">&times;</button><h1>Everyone here is building one town</h1><p>Work a shift and the settlement on Titan grows for every visitor. Then enter the contest with a plan that would keep it alive.</p><p><a href="#/" id="toNew">New to Titan? Start here.</a></p><div class="row"><button class="main" id="first">Work a shift</button><a class="btn" href="#/board">Board from Earth</a></div></div>
-    <div class="hud" id="hud" role="status"></div><p class="keys">${matchMedia('(pointer: coarse)').matches ? 'Tap the ground to walk, drag to look, tap people to talk.' : 'Click the ground to walk, drag to look, click people to talk. Keys: arrows, space to fly, Enter to talk.'}</p>
-    <div class="pad"><button id="talkB">Talk</button><button id="flyB">Fly</button></div><div class="talk" id="talk" role="dialog" aria-label="Conversation" hidden></div></section>
-    <div class="wrap page"><section style="margin-top:0"><div class="top"><h2>Shifts</h2><div class="seg pill" role="group" aria-label="Page colors">${['System', 'Light', 'Dark'].map((t) => h`<button type="button" data-theme-set="${t.toLowerCase()}">${t}</button>`)}</div></div><p id="sum"></p><div class="jobs" id="jobs"></div></section>
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const action = touch ? 'Tap' : 'Click';
+  main.innerHTML = put(h`<section class="stage" id="stage" aria-label="Shared settlement">
+    <div id="gl"></div>
+    <div class="hail" id="hail">
+      <div class="eyebrow">Saturn’s largest moon</div>
+      <h1>Build a home <br>on <em>Titan</em></h1>
+      <p>Work a shift to help this shared settlement grow. Or enter the contest with your own plan to keep a colony alive for 30 years.</p>
+      <div class="row"><button id="first" disabled>Start a shift ${icon('arrow')}</button>
+        <a class="btn" href="${guidedPlan}">${icon('plan')} Create a plan</a></div>
+    </div>
+    <div id="mission" hidden><div><strong role="status" id="hud"></strong><span id="hint"></span></div>
+      <button id="guide"></button><button id="cancel" aria-label="Cancel shift" title="Cancel shift">×</button>
+    </div>
+    <div class="controls">
+      <button id="help">${icon('guide')} How to play</button>
+      <div class="keys"><span>${icon('walk')}${action} to walk</span><span>${icon('look')}Drag to look</span></div>
+      <div class="pad"><button id="reset" title="Return to the starting view" aria-label="Return to the starting view">${icon('reset')}</button>
+        <button id="talkB">${icon('talk')} Talk</button><button id="flyB">${icon('fly')} Hold to fly</button></div>
+    </div>
+    <div class="talk" id="talk" role="dialog" aria-label="Conversation" hidden></div>
+    <dialog id="instructions" aria-labelledby="helpTitle"><form method="dialog"><button class="x" aria-label="Close instructions">×</button></form>
+      <h2 id="helpTitle">How to play</h2>
+      <h3>Explore the settlement</h3>
+      <p>You’re in the orange suit. ${action} the ground to walk, drag to look around and hold Fly to rise. Release to glide down. Select a crew member to talk.</p>
+      <p>With the scene focused, use the arrow keys or WASD to walk, Space to fly and Enter to talk. The circular arrow returns you to the starting view.</p>
+      <h3>Work a shift</h3><p>Choose a job, collect four marked items and take them to the column of light. Use the guide button to travel to each target automatically. Each delivery counts toward a new building for everyone.</p>
+      <h3>Enter the contest</h3><p>Shifts are optional. <a href="${guidedPlan}">Create a plan</a> with Ines, test it over 30 simulated years and sign in to submit it for review.</p>
+      <button class="link" id="toNew">Learn more about Titan</button>
+    </dialog>
+    <p id="fallback" hidden>3D is unavailable. Choose a shift below to contribute or select a crew member to talk.</p>
+    </section>
+    <div class="wrap page settlement">
+    <section style="margin-top:0" id="work"><div class="top"><h2 tabindex="-1">Choose a shift</h2><span id="today"></span></div>
+    <p id="sum">Loading today’s shifts…</p><div class="jobs" id="jobs"></div></section>
+    <section id="contest" class="box"><h2>Could your colony survive 30 years?</h2>
+      <p>Start with a research proposal. Choose how to feed the crew, power their homes and handle emergencies. The simulator updates your survival and cost estimates as you go.</p>
+      <div class="row"><a class="btn main" href="${guidedPlan}">Start with Ines</a><a href="#/plans">Browse plans</a><a href="#/rules">Contest rules</a></div>
+    </section>
     <section id="new"><h2 tabindex="-1">New to Titan?</h2><p>It is Saturn's largest moon, and the only moon with a thick atmosphere. Methane rain feeds rivers, lakes and seas there. The air pressure is about 1.5 times Earth's, so outside you would need oxygen and a heated suit for the extreme cold, but not a pressure suit.</p>
       <div class="intro">${INTRO.map((g) => h`<div><h3 class="kind">${g.kind}</h3><ul>${g.links.map(([u, t, d]) => h`<li><a href="${u}" rel="noopener">${t}</a><br><small>${d}</small></li>`)}</ul></div>`)}</div></section>
-    <section class="split"><div><h2>Shifts each day</h2><div id="hist"></div><details><summary>Show the numbers</summary><div class="scroll" id="histT"></div></details></div><div><h2>People to talk to</h2><p>They know the place, and not all of them are people. Each one explains something that your plan must deal with.</p><div class="row" id="folk">${PEOPLE.map((p) => h`<button data-id="${p.id}">${p.name}, ${p.role.toLowerCase()}</button>`)}</div></div></section></div>`);
-  let town = null, lib = null;
+    <section class="split"><div><h2>Shifts each day</h2><p id="totals"></p><div id="hist"></div><details><summary>Show the numbers</summary><div class="scroll" id="histT"></div></details></div><div><h2 id="crew" tabindex="-1">Meet the crew</h2><p>They know the place, and not all of them are people. Each one explains something that your plan must deal with.</p><div class="row" id="folk">${PEOPLE.map((p) => h`<button data-id="${p.id}">${p.name}, ${p.role.toLowerCase()}</button>`)}</div></div></section>
+    <section class="top"><h3>Page colors</h3><div class="seg pill" role="group" aria-label="Page colors">${['System', 'Light', 'Dark'].map((t) => h`<button type="button" data-theme-set="${t.toLowerCase()}">${t}</button>`)}</div></section></div>`);
+  const stage = $('#stage'), first = $('#first'), mission = $('#mission'), help = $('#instructions');
+  let town = null, busy = false, retry = null;
+  const nextJob = () => Object.keys(JOB_NAMES).filter(k => !state.you.shifts.includes(k)).sort((a,b) => count(a)-count(b))[0];
+  const jump = el => { el.scrollIntoView({block:'start'}); el.focus({preventScroll:true}); };
+  const explore = () => { stage.classList.add('exploring'); $('#hail').hidden = true; };
+  function hud(text, got) {
+    mission.hidden = !text;
+    $('#hud').textContent = text;
+    $('#hint').textContent = got < 4 ? `${action} a marked item to collect it, or use the guide.` : 'Head to the column of light to finish your shift.';
+    $('#guide').textContent = got < 4 ? 'Guide me to item' : 'Guide me to delivery';
+    $('#guide').hidden = $('#cancel').hidden = false;
+  }
+  function welcome() {
+    closeTalk(); town?.reset(); mission.hidden = true;
+    stage.classList.remove('exploring'); $('#hail').hidden = false;
+  }
   const levels = () => Object.fromEntries(Object.keys(JOB_NAMES).map((k) => [k, 1 + STAGES.filter((x) => count(k) >= x).length]));
   function numbers() {
     const total = Object.keys(JOB_NAMES).reduce((s, k) => s + count(k), 0);
-    $('#sum').textContent = `${many(count('boarded'), 'person has', 'people have')} boarded, and visitors have worked ${many(total, 'shift')}. You can work each job once a day.`;
+    $('#totals').textContent = `${many(count('boarded'), 'person has', 'people have')} boarded. Visitors have worked ${many(total, 'shift')} in all.`;
+    $('#today').textContent = `${state.you.shifts.length} of 6 done today`;
+    $('#sum').textContent = town ? 'Collect and deliver four items to help build the next expansion. Each job is available once a day.' : 'Choose a job and confirm your contribution. You can do each job once a day.';
+    first.disabled = busy;
+    first.innerHTML = nextJob() ? put(h`Start a shift ${icon('arrow')}`) : 'All shifts done today';
+    if (!nextJob()) first.disabled = true;
     $('#jobs').innerHTML = put(Object.entries(JOB_NAMES).map(([k, [name, verb]]) => { const c = count(k), next = STAGES.find((x) => x > c), prev = STAGES.filter((x) => x <= c).at(-1) || 0, done = state.you.shifts.includes(k);
-      return h`<div class="job"><div><b>${name}</b><br><small>${many(c, 'shift')}${next ? `; ${n0(next - c)} more until it grows` : '; fully built'}</small></div><button data-job="${k}" ${done && raw('disabled')}>${done ? 'Done today' : verb}</button><div class="meter"><i style="width:${next ? Math.round(100 * (c - prev) / (next - prev)) : 100}%"></i></div></div>`; }));
+      return h`<div class="job ${k}"><span class="jobIcon">${icon(k)}</span><div><b>${name}</b><br><small>${next ? `${many(next - c, 'shift')} until expansion` : 'Fully built'}</small></div>
+        <button data-job="${k}" ${(busy || done) && raw('disabled')}>${done ? 'Done today' : verb}</button>
+        <div class="meter"><i style="width:${next ? Math.round(100 * (c - prev) / (next - prev)) : 100}%"></i></div></div>`; }));
     $$('[data-job]').forEach((b) => b.addEventListener('click', () => begin(b.dataset.job)));
     const days = {}; for (const k in JOB_NAMES) for (const r of state.counters[k]?.history || []) days[r.day] = (days[r.day] || 0) + r.count;
-    const first = Object.keys(days).sort()[0], rows = []; if (first) for (let t = Math.max(Date.parse(first), Date.parse(state.today) - 59 * 864e5); t <= Date.parse(state.today); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); rows.push({ d, x: date(d).replace(/, \d+$/, ''), n: days[d] || 0 }); }
+    const firstDay = Object.keys(days).sort()[0], rows = []; if (firstDay) for (let t = Math.max(Date.parse(firstDay), Date.parse(state.today) - 59 * 864e5); t <= Date.parse(state.today); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); rows.push({ d, x: date(d).replace(/, \d+$/, ''), n: days[d] || 0 }); }
     if (rows.length) { chart($('#hist'), { rows, kind: 'col', y: 'n', label: 'Shifts per day, last 60 days', tip: (r) => `${r.x}: ${many(r.n, 'shift')}` }); $('#histT').innerHTML = put(h`<table><thead><tr><th>Day (UTC)<th class="num">Shifts</thead>${rows.filter((r) => r.n).reverse().map((r) => h`<tr><td>${date(r.d)}<td class="num">${n0(r.n)}`)}</table>`); }
     else $('#hist').innerHTML = '<p>No one has worked yet. The landers left one building of each kind, and the rest is up to visitors.</p>';
   }
   async function finish(job) {
-    try { const d = await api('shift', 'POST', { job }); Object.assign(state, d); numbers(); town?.setLevels(levels(), true); toast(d.incremented ? `Shift done. The ${JOB_NAMES[job][0].toLowerCase()} total is now ${n0(count(job))}.` : 'You already worked this job today, so the total did not change.'); }
-    catch (e) { toast(e.message); }
+    busy = true; retry = null; numbers();
+    hud('Saving your shift…'); $('#hint').textContent = '';
+    $('#guide').hidden = $('#cancel').hidden = true;
+    try {
+      const d = await api('shift', 'POST', { job });
+      if (!stage.isConnected) return;
+      Object.assign(state, d); town?.setLevels(levels(), true);
+      $('#hud').textContent = d.incremented ? `Shift complete · ${JOB_NAMES[job][0]}` : 'Already completed today';
+      $('#hint').textContent = `${many(count(job),'shift')} contributed here. ${nextJob() ? 'Try another job or design your colony.' : 'Come back tomorrow to work again.'}`;
+      $('#guide').textContent = nextJob() ? 'Choose another shift' : 'Create a plan';
+    } catch (err) {
+      if (!stage.isConnected) return;
+      retry = job; $('#hud').textContent = 'Shift not saved'; $('#hint').textContent = err.message;
+      $('#guide').textContent = 'Retry';
+    } finally {
+      if (stage.isConnected) {
+        busy = false; numbers(); $('#guide').hidden = $('#cancel').hidden = false;
+        $('#cancel').title = 'Dismiss'; $('#cancel').setAttribute('aria-label','Dismiss');
+      }
+    }
   }
-  function begin(job) { $('#hail')?.remove(); if (!town) return finish(job); closeTalk(); town.startShift(job); $('#stage').scrollIntoView({ block: 'start' }); }
-  let release = null; const closeTalk = () => { $('#talk').hidden = true; release?.(); release = null; };
-  function talk(p, done) { $('#hail')?.remove(); closeTalk(); release = done; const c = Object.fromEntries(['boarded', ...Object.keys(JOB_NAMES)].map((k) => [k, count(k)]));
+  function begin(job) {
+    if (!job || busy || state.you.shifts.includes(job)) return;
+    if (town?.shift && !confirm('Leave your current shift and start a new one?')) return;
+    if (!town && !confirm(`3D is unavailable. Count one shift for ${JOB_NAMES[job][0]} today?`)) return;
+    closeTalk(); retry = null; stage.scrollIntoView({block:'start'});
+    $('#cancel').title = 'Cancel shift'; $('#cancel').setAttribute('aria-label','Cancel shift');
+    if (!town) { explore(); return finish(job); }
+    town.startShift(job); stage.scrollIntoView({block:'start'});
+  }
+  $('#guide').onclick = () => {
+    if (retry) return finish(retry);
+    if (town?.shift) return town.guide();
+    welcome();
+    if (nextJob()) jump($('#work h2')); else location.hash = guidedPlan;
+  };
+  $('#cancel').onclick = () => { town?.endShift(); welcome(); first.disabled ? jump($('#work h2')) : first.focus({preventScroll:true}); };
+  $('#reset').onclick = () => { if (town?.shift) town.reset(); else if (!busy) welcome(); };
+  let release = null;
+  function closeTalk() {
+    $('#talk').hidden = true; release?.(); release = null;
+    if (!town) { $('#hail').hidden = false; stage.classList.remove('exploring'); }
+    else if (stage.classList.contains('exploring')) $('#gl canvas').focus({preventScroll:true});
+  }
+  function talk(p, done) {
+    closeTalk(); explore(); release = done;
+    const c = Object.fromEntries(['boarded', ...Object.keys(JOB_NAMES)].map((k) => [k, count(k)]));
     const go = (id) => { const t = p.talk[id], box = $('#talk'); box.hidden = false; box.innerHTML = put(h`<button class="x" aria-label="End the conversation">&times;</button><h3>${p.name}</h3><small>${p.role}</small><p aria-live="polite">${typeof t.say === 'function' ? t.say(c) : t.say}</p>${t.go.map(([text], i) => h`<button class="a" data-i="${i}">${text}</button>`)}`);
       $('.x', box).onclick = closeTalk; $$('.a', box).forEach((b) => { b.onclick = () => { const [, next, link] = t.go[b.dataset.i]; next ? go(next) : closeTalk(); if (link) location.hash = link; }; }); $('.a', box).focus({ preventScroll: true }); };
     go('start'); }
   $('#talk').addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeTalk(); $('canvas')?.focus({ preventScroll: true }); } });
   const colors = () => { const now = store.get('theme') || 'system'; $$('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeSet === now)); };
   $$('[data-theme-set]').forEach((b) => { b.onclick = () => { const t = b.dataset.themeSet; store.set('theme', t === 'system' ? null : t); dispatchEvent(new Event('titan-theme')); colors(); }; }); colors();
-  $('#hail .x').onclick = () => $('#hail').remove(); $('#toNew').onclick = (e) => { e.preventDefault(); $('#new').scrollIntoView({ block: 'start' }); $('#new h2').focus({ preventScroll: true }); }; $('#first').onclick = () => begin(Object.keys(JOB_NAMES).filter((k) => !state.you.shifts.includes(k)).sort((a, b) => count(a) - count(b))[0] || 'homes');
+  $('#help').onclick = () => help.showModal();
+  $('#toNew').onclick = () => { help.close(); jump($('#new h2')); };
+  first.onclick = () => begin(nextJob());
   $('#folk').addEventListener('click', (e) => { const p = PEOPLE.find((x) => x.id === e.target.dataset.id); if (!p) return; $('#stage').scrollIntoView({ block: 'start' }); town ? town.talkTo(p.id) : talk(p, null); });
-  await loadState(); if (!$('#gl')) return; numbers();
-  try { lib = await town3d(); if (!lib.hasWebGL()) throw 0; if (!$('#gl')) return; town = lib.createTown($('#gl'), { people: PEOPLE, onTalk: talk, onShiftDone: finish, onHud: (m) => { const x = $('#hud'); if (x) x.textContent = m; } }); live.push(town); town.setLevels(levels()); }
-  catch { $('.keys').textContent = 'This browser cannot show the 3D view. The shift and conversation buttons still work.'; $('.pad').remove(); }
+  const [lib] = await Promise.all([town3d().catch(() => null),loadState()]);
+  if (!stage.isConnected) return;
+  try {
+    if (lib?.hasWebGL()) town = lib.createTown($('#gl'), {people:PEOPLE, onTalk:talk, onShiftDone:finish, onHud:hud, onExplore:explore});
+  } catch (e) { console.error(e); }
+  if (town) {
+    live.push(town); town.setLevels(levels());
+  } else {
+    $('#gl').replaceChildren(); stage.classList.add('flat'); $('#fallback').hidden = false;
+    $('.keys').remove(); $('.pad').remove();
+    $('#instructions h3').nextElementSibling.textContent = 'This browser cannot show the 3D view. Select any name under Meet the crew to start a conversation.';
+    $('#instructions p:nth-of-type(2)').remove();
+    $('#instructions h3:nth-of-type(2)').nextElementSibling.textContent = 'Choose a job and confirm your contribution. It counts toward a new building for everyone.';
+  }
+  numbers();
   const f = $('#flyB'); if (f) { for (const e of ['pointerdown', 'keydown']) f.addEventListener(e, (x) => { if (e === 'keydown' && x.key !== ' ' && x.key !== 'Enter') return; x.preventDefault(); town.fly(true); }); for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) f.addEventListener(e, () => town.fly(false)); f.oncontextmenu = (e) => e.preventDefault(); $('#talkB').onclick = () => town.talkNear(); }
-  const poll = setInterval(async () => { if (document.hidden) return; try { const d = await api('state'); if (!$('#jobs')) return; Object.assign(state, d); numbers(); town?.setLevels(levels(), true); } catch {} }, 45000); live.push({ destroy: () => clearInterval(poll) });
+  const poll = setInterval(async () => { if (document.hidden) return; try { const d = await api('state'); if (!stage.isConnected || busy) return; Object.assign(state, d); numbers(); town?.setLevels(levels(), true); } catch {} }, 45000); live.push({ destroy: () => clearInterval(poll) });
 }
 
 // ---------------------------------------------------------------- mission film
@@ -144,20 +266,20 @@ function outcome(el, params, estimate) {
 function board() {
   const S = { est: store.get('estimate') || '', seats: 24 };
   const paint = (html) => { main.innerHTML = put(h`<div class="wrap page"><div class="story">${html}</div></div>`); main.focus({ preventScroll: true }); scrollTo(0, 0); };
-  const intro = () => { paint(h`<h1>${STORY.intro.title}</h1><div style="margin-top:22px">${STORY.intro.text.map((t) => h`<p>${t}</p>`)}</div><form><div class="field"><label for="est">Cost of the colony, in billions of dollars</label><input id="est" name="est" type="number" min="0.001" max="1000000" step="any" required value="${S.est && S.est / 1e9}" style="max-width:220px"></div><div class="field"><label for="seats">People on the first ship</label><input id="seats" name="seats" type="number" min="4" max="10000" required value="${S.seats}" style="max-width:220px"></div><button class="main">Convert to a ticket price</button></form>`);
+  const intro = () => { paint(h`<h1>${STORY.intro.title}</h1><p class="soft" style="margin-top:12px">Optional story · Step 1 of 3</p><div style="margin-top:22px">${STORY.intro.text.map((t) => h`<p>${t}</p>`)}</div><form><div class="field"><label for="est">Cost of the colony, in billions of dollars</label><input id="est" name="est" type="number" min="0.001" max="1000000" step="any" required value="${S.est && S.est / 1e9}" style="max-width:220px"></div><div class="field"><label for="seats">People on the first ship</label><input id="seats" name="seats" type="number" min="4" max="10000" required value="${S.seats}" style="max-width:220px"></div><button class="main">Estimate ticket price</button></form><p style="margin-top:16px">This is a simulation. No purchase or bid is required. <a href="${guidedPlan}">Skip to the plan editor</a></p>`);
     form($('form'), async (f) => { S.est = f.est * 1e9; S.seats = +f.seats; store.set('estimate', S.est); fare(); }); };
-  const fare = () => { const b = Sim.budget({ ...Sim.DEFAULTS, crew: S.seats }); paint(h`<h1>${STORY.fare.title}</h1><p class="result" style="margin-top:22px">${usd(S.est / S.seats)} for each passenger</p><p>That is your ${usd(S.est)} divided among ${many(S.seats, 'passenger')}. The contest's budget generator puts a middle-of-the-road design of that size at ${usd(b.total)}, or ${usd(b.fare)} each. It is only a model, and your plan can beat it.</p><div class="row"><button class="main" id="go">Go to navigation</button><button id="bk">Change my estimate</button><a href="#/fares">Place a fare bid</a></div>`); $('#go').onclick = nav; $('#bk').onclick = intro; };
-  const nav = async () => { paint(h`<h1>${STORY.nav.title}</h1><div style="margin-top:22px">${STORY.nav.text.map((t) => h`<p>${t}</p>`)}</div><p id="seat" class="soft">Registering your boarding pass...</p><h2 style="margin-top:32px">Choose a plan to change</h2><p>The voyage continues in the plan editor. Ines flies the plan with you, and each decision that you make changes it. You can also <a href="#/plans">fork another person's plan</a>, or <a href="#/edit/new">start from nothing</a>.</p>${baseList()}`);
+  const fare = () => { const b = Sim.budget({ ...Sim.DEFAULTS, crew: S.seats }); paint(h`<h1>${STORY.fare.title}</h1><p class="soft" style="margin-top:12px">Optional story · Step 2 of 3</p><p class="result" style="margin-top:22px">${usd(S.est / S.seats)} for each passenger</p><p>That is your ${usd(S.est)} divided among ${many(S.seats, 'passenger')}. The contest's budget generator puts a middle-of-the-road design of that size at ${usd(b.total)}, or ${usd(b.fare)} each. It is only a model, and your plan can beat it.</p><div class="row"><button class="main" id="go">Board and choose a plan</button><button id="bk">Change my estimate</button><a href="#/fares">Place a fare bid</a></div>`); $('#go').onclick = nav; $('#bk').onclick = intro; };
+  const nav = async () => { paint(h`<h1>${STORY.nav.title}</h1><p class="soft" style="margin-top:12px">Optional story · Step 3 of 3</p><div style="margin-top:22px">${STORY.nav.text.map((t) => h`<p>${t}</p>`)}</div><p id="seat" class="soft">Registering your boarding pass...</p><h2 style="margin-top:32px">Choose a plan to change</h2><p>The voyage continues in the plan editor. Ines flies the plan with you, and each decision that you make changes it. You can also <a href="#/plans">fork another person's plan</a>, or <a href="#/edit/new">start from nothing</a>.</p>${baseList()}`);
     try { const d = await api('board', 'POST', {}); state && Object.assign(state, d); if ($('#seat')) $('#seat').textContent = d.incremented ? `You are passenger number ${n0(d.counters.boarded.count)}.` : `You have already boarded. ${many(d.counters.boarded.count, 'person has', 'people have')} boarded in total.`; } catch (e) { if ($('#seat')) $('#seat').textContent = e.message; } };
   intro();
 }
-const baseItem = (b) => h`<li class="${b.pic ? 'pictured' : ''}"><div><h3>${b.plan && `Plan ${b.plan}: `}${b.title}</h3><p>${b.id !== 'blank' && b.name + '. '}${b.stated}</p><div class="row"><a class="btn" href="#/edit/new?base=${b.id}">${b.id === 'blank' ? 'Open in the editor' : 'Fly it and change it'}</a>${b.pdf && h`<a href="${b.pdf}" rel="noopener">${b.link}</a>`}</div></div>${b.pic && h`<figure><img src="${b.pic.src}" alt="${b.pic.alt}" width="960" height="600" loading="lazy"><figcaption>${b.pic.note}</figcaption></figure>`}</li>`;
+const baseItem = (b) => h`<li class="${b.pic ? 'pictured' : ''}"><div><h3>${b.plan && `Plan ${b.plan}: `}${b.title}</h3><p>${b.id !== 'blank' && b.name + '. '}${b.stated}</p><div class="row"><a class="btn" href="#/edit/new?base=${b.id}">${b.id === 'blank' ? 'Open in the editor' : 'Use this plan'}</a>${b.pdf && h`<a href="${b.pdf}" rel="noopener">${b.link}</a>`}</div></div>${b.pic && h`<figure><img src="${b.pic.src}" alt="${b.pic.alt}" width="960" height="600" loading="lazy"><figcaption>${b.pic.note}</figcaption></figure>`}</li>`;
 const baseList = () => { const blank = Sim.baseOf('blank'), rest = Sim.BASES.filter((b) => b !== blank); // newest work about Titan first, then habitats and ships
   return h`<p><small>The vehicle pictures were made for this site. They are not figures from the documents.</small></p><h3 class="kind">About Titan</h3><ul class="bases">${rest.filter((b) => b.topic === 'titan').map(baseItem)}</ul><h3 class="kind">Habitats and ships</h3><ul class="bases">${rest.filter((b) => b.topic !== 'titan').map(baseItem)}</ul><h3 class="kind">From nothing</h3><ul class="bases">${baseItem(blank)}</ul>`; };
 
 // ---------------------------------------------------------------- plans
 async function plans() {
-  main.innerHTML = put(h`<div class="wrap page"><h1>Plans</h1><p style="margin-top:14px">Every public plan, best score first. <a href="#/rules">How the score works</a></p><div class="row"><a class="btn main" href="#/edit/new">Write a plan</a><a class="btn" href="#/compare">Compare two plans</a></div><section id="list"><p>Loading plans...</p></section></div>`);
+  main.innerHTML = put(h`<div class="wrap page"><h1>Plans</h1><p style="margin-top:14px">Explore public entries by score or start a draft. You only need an account to submit. <a href="#/rules">How the score works</a></p><div class="row"><a class="btn main" href="${guidedPlan}">Start with Ines</a><a class="btn" href="#/edit/new">Start from scratch</a><a class="btn" href="#/compare">Compare two plans</a></div><section id="list"><p>Loading plans...</p></section></div>`);
   try { const { plans: L } = await api('plans'); if (!$('#list')) return;
     $('#list').innerHTML = put(L.length ? h`<div class="scroll"><table><thead><tr><th class="num" style="width:3rem">Rank<th>Plan<th class="num">Score<th class="num">Reviewers<th class="num">Votes<th class="num">Comparisons<th class="num">Rating</thead>${L.map((p, i) => h`<tr><td class="num"><b>${i + 1}</b><td style="min-width:240px"><a class="t" href="#/plan/${p.id}">${p.title}</a><br><small>${p.author}; from ${Sim.baseOf(p.base).name}; ${many(p.comments, 'comment')}</small><td class="num"><b>${p.score.toFixed(1)}</b><td class="num">${p.judge == null ? 'none yet' : `${p.judge} (${p.judgeN})`}<td class="num">${n0(p.votes)}<td class="num">${n0(p.games)}<td class="num">${n0(p.elo)}`)}</table></div>` : h`<h2>No plans are public yet</h2><p>Be the first. Choose one of the documents that started the contest, change it, and submit it.</p>`) + put(h`<section style="margin-top:48px"><h2>Starting documents</h2>${baseList()}</section>`); }
   catch (e) { $('#list').innerHTML = put(h`<p class="err">${e.message}</p>`); }
@@ -173,7 +295,7 @@ async function plan(id) {
     ${s && h`<p><b>Rank ${s.rank} of ${s.of}, with a score of ${s.score.toFixed(1)}.</b> ${many(s.votes, 'vote')}; ${s.judgeN ? `${s.judge} of 100 from ${many(s.judgeN, 'reviewer')}` : 'no reviewer marks yet'}; rating ${n0(s.elo)} after ${many(s.games, 'comparison')}.</p>`}
     <div class="row">${s && !d.mine && h`<button class="${d.voted ? '' : 'main'}" id="vote" aria-pressed="${d.voted}">${d.voted ? 'Remove my vote' : 'Vote for this plan'}</button>`}${d.mine && h`<a class="btn main" href="#/edit/${id}">Edit</a>`}<a class="btn" href="#/edit/new?fork=${id}">Fork this plan</a></div>
     ${cur.path && h`<section><h2>Decisions in the story</h2><p>${d.author} played these decisions, in this order. Fork the plan from any of them, and choose differently.</p><ol class="steps" style="max-width:820px">${cur.path.steps.map((x, k) => { const t = Story.describe(x, cur.path, k); return t && h`<li><div><b>${t.label}</b><small>${t.scene}. <a href="#/edit/new?fork=${id}&at=${k}">Fork here and choose differently</a></small></div></li>`; })}</ol></section>`}
-    <section class="split wide"><div><h2>Watch the mission</h2><div id="film"></div></div><div class="box"><h2>Result</h2><div id="out"></div></div></section>
+    <section class="split wide"><div><h2>Watch the mission</h2><div id="film"></div></div><div class="box"><h2>30-year simulation</h2><div id="out"></div></div></section>
     <section class="split wide"><div class="prose"><h2>Summary</h2>${prose(cur.summary)}${cur.mods && h`<h2 style="margin-top:28px">Changes to the base plan</h2>${prose(cur.mods)}`}<h2 style="margin-top:28px">Risks and what to do about them</h2>${prose(cur.risks)}</div>
       <div><h2>Settings</h2><dl class="facts">${(() => { const p = Sim.clean(cur.params); return [h`<dt>Propulsion<dd>${Sim.PROPULSION[p.prop].name}`, ...Object.entries(Sim.SLIDERS).map(([k, v]) => h`<dt>${v[0]}<dd>${amount(k, p[k])}`), ...Object.entries(Sim.FIXES).map(([k, v]) => h`<dt>${v[0]}<dd>${p[k] ? 'Yes' : 'No'}`)]; })()}</dl>${d.forks.length > 0 && h`<h3>Forks</h3><p>${d.forks.map((f, i) => h`${i > 0 && '; '}<a href="#/plan/${f.id}">${f.title}</a>`)}</p>`}</div></section>
     ${judge && s && !d.mine && h`<section class="box"><h2>Review this plan</h2><form id="mark"><div class="split">${[['survival', 'Survival', 'Would the people live?'], ['engineering', 'Engineering', 'Could it be built?'], ['living', 'Living conditions', 'Is it fair and bearable?'], ['cost', 'Cost', 'Is the budget honest and low?']].map(([k, l, q]) => h`<div class="field"><label for="m-${k}">${l}</label><small>${q} 0 is worst and 10 is best.</small><input id="m-${k}" name="${k}" type="number" min="0" max="10" required value="${d.mark?.[k]}"></div>`)}</div><button class="main">${d.mark ? 'Change my marks' : 'Save my marks'}</button></form></section>`}
@@ -210,22 +332,26 @@ async function edit(id, q) {
   // People and radius cover several orders of magnitude, so those sliders are logarithmic.
   const LOG = { crew: 1, radius: 1 }, toR = (k, v) => LOG[k] ? 1000 * Math.log(v / Sim.SLIDERS[k][1]) / Math.log(Sim.SLIDERS[k][2] / Sim.SLIDERS[k][1]) : v, fromR = (k, v) => LOG[k] ? Math.round(Sim.SLIDERS[k][1] * (Sim.SLIDERS[k][2] / Sim.SLIDERS[k][1]) ** (v / 1000)) : +v;
   const slider = (k) => { const [name, lo, hi, step, , , help] = Sim.SLIDERS[k]; return h`<div class="slider"><div class="top"><label for="s-${k}">${name}</label><output id="o-${k}" for="s-${k}"></output></div>${help && h`<small>${help}</small>`}<input type="range" id="s-${k}" data-k="${k}" min="${LOG[k] ? 0 : lo}" max="${LOG[k] ? 1000 : hi}" step="${LOG[k] ? 1 : step}"></div>`; };
-  main.innerHTML = put(h`<div class="wrap page"><h1>${isNew ? 'Write a plan' : 'Edit your plan'}</h1><p style="margin-top:14px">Play the story to change the plan one decision at a time, or set everything yourself. You can switch at any time. Your draft is kept in this browser until you submit it.</p>${restored && h`<p>This is your saved draft. <button class="link" id="fresh">Discard it</button></p>`}
+  main.innerHTML = put(h`<div class="wrap page"><h1>${isNew ? 'Write a plan' : 'Edit your plan'}</h1><p style="margin-top:14px">${f.base !== 'blank' && h`Starting point: <b>${Sim.baseOf(f.base).title}</b>. `}Make decisions with Ines or adjust the settings yourself. Check the 30-year results, then complete the written plan. Your draft stays in this browser until you submit it.</p>${restored && h`<p>This is your saved draft. <button class="link" id="fresh">Discard draft</button></p>`}
     <div class="seg" role="group" aria-label="How to change the plan"><button type="button" data-mode="story">Play the story</button><button type="button" data-mode="all">All settings</button></div>
+    <div class="row" style="margin-bottom:22px"><button class="link" id="toResult">See results</button><button class="link" id="toWritten">Go to written plan</button></div>
     <form class="split" id="ed"><div id="tale"></div><div id="dials">
       <div class="field"><label for="base">Base plan</label><select id="base">${Sim.BASES.map((b) => h`<option value="${b.id}" ${b.id === f.base && raw('selected')}>${b.id === 'blank' ? b.name : `${b.name}: ${b.title}`}</option>`)}</select><small id="stated"></small></div>
       <div class="field"><label for="prop">Propulsion</label><select id="prop">${Object.entries(Sim.PROPULSION).map(([k, v]) => h`<option value="${k}">${v.name} (${v.min} years or more)</option>`)}</select></div>
       ${groups.map((g, i) => h`<details ${i < 2 && raw('open')}><summary>${g}</summary><div>${Object.keys(Sim.SLIDERS).filter((k) => Sim.SLIDERS[k][5] === g).map(slider)}</div></details>`)}
       <details open><summary>Safety equipment</summary><div>${Object.entries(Sim.FIXES).map(([k, [n]]) => h`<label class="check"><input type="checkbox" data-fix="${k}">${n}</label>`)}</div></details>
       <details><summary>Technology readiness today</summary><div><p><small>1 is an idea and 9 is proven in flight. Lower levels cost more research. The defaults are contest assumptions; change them if you have better evidence, and say why in your text.</small></p>${Object.entries(Sim.TECH).map(([k, [n]]) => h`<div class="row" style="justify-content:space-between;padding:4px 0"><label for="t-${k}">${n}</label><input id="t-${k}" data-trl="${k}" type="number" min="1" max="9" style="width:84px"></div>`)}</div></details>
-    </div><div class="stick box"><h2>Result</h2><div id="out"></div></div>
+    </div><div class="stick box"><h2>30-year simulation</h2><div id="out"></div></div>
     <div style="grid-column:1/-1"><h2>Watch the mission</h2><div id="film"><button type="button" id="watch">Watch with these settings</button></div></div>
-    <div style="grid-column:1/-1"><h2>The written plan</h2>
+    <div style="grid-column:1/-1"><h2 tabindex="-1" id="written">The written plan</h2>
       <div class="field"><label for="title">Title</label><input id="title" name="title" required minlength="3" maxlength="120" value="${f.title}"></div>
       <div class="field"><label for="summary">Summary</label><small>What the plan is, in a few sentences.</small><textarea id="summary" name="summary" required maxlength="4000">${f.summary}</textarea></div>
       <div class="field"><label for="mods">Changes to the base plan (optional)</label><textarea id="mods" name="mods" maxlength="20000">${f.mods}</textarea></div>
       <div class="field"><label for="risks">Risks and what to do about them</label><small>Include the problems that the simulation does not cover. <button type="button" class="link" id="seed">Insert the main risks from the simulation</button></small><textarea id="risks" name="risks" required maxlength="20000" style="min-height:200px">${f.risks}</textarea></div>
-      ${session ? h`<button class="main">Submit for approval</button><p style="margin-top:12px"><small>A person reads each version before it becomes public. By submitting, you release your text under the contest licenses (AGPL-3.0-or-later or Apache-2.0).</small></p>` : h`<p><a href="#/account">Sign in or make a name</a> to submit. Your draft will be here when you come back.</p>`}</div></form></div>`);
+      ${session ? h`<button class="main">Submit for approval</button><p style="margin-top:12px"><small>A person reads each version before it becomes public. By submitting, you release your text under the contest licenses (AGPL-3.0-or-later or Apache-2.0).</small></p>` : h`<p><a href="#/account">Sign in or create an account</a> to submit. Your draft will be here when you come back.</p>`}</div></form></div>`);
+  for (const [id,selector] of [['#toResult','.stick h2'], ['#toWritten','#written']]) {
+    $(id).onclick = () => { const el = $(selector); el.tabIndex = -1; el.focus(); el.scrollIntoView({block:'start'}); };
+  }
   const P = f.params; let due;
   const setP = (p) => { for (const k of Object.keys(P)) delete P[k]; Object.assign(P, p); };
   const mode = (m) => { f.mode = m; $('#tale').hidden = m !== 'story'; $('#dials').hidden = m === 'story'; $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === m)); keep(); if (m === 'story') tale(); };
@@ -249,7 +375,7 @@ async function edit(id, q) {
   $$('[data-trl]').forEach((c) => { c.onchange = () => { P['trl_' + c.dataset.trl] = Math.min(9, Math.max(1, Math.round(+c.value) || 1)); change(); }; }); $('#prop').onchange = (e) => { P.prop = e.target.value; delete P.trl_prop; change(); };
   $('#base').onchange = (e) => { f.base = e.target.value; for (const k of Object.keys(P)) delete P[k]; Object.assign(P, Sim.clean({ ...Sim.DEFAULTS, ...Sim.baseOf(f.base).set })); if (f.path) { f.path = { start: { ...P }, steps: [] }; write(); f.path = null; } f.scene = 'hub'; change(); };
   for (const k of ['title', 'summary', 'mods', 'risks']) $('#' + k).oninput = (e) => { f[k] = e.target.value; keep(); };
-  $('#watch').onclick = () => film($('#film'), P); if ($('#fresh')) $('#fresh').onclick = () => { store.set(slot, null); route(); };
+  $('#watch').onclick = () => film($('#film'), P); if ($('#fresh')) $('#fresh').onclick = () => { if (!confirm('Discard this draft and its decisions?')) return; store.set(slot, null); route(); };
   $('#seed').onclick = () => { const s = Sim.manyMissions(P), t = [...s.blame.map((b) => `${b.name}: about ${b.lost.toFixed(1)} deaths in an average mission. Mitigation: `), ...Object.entries(Sim.FIXES).filter(([k]) => !P[k]).map(([, [n]]) => `This plan has no ${n.toLowerCase()}. Reason: `)].join('\n\n'); $('#risks').value = f.risks = (f.risks ? f.risks + '\n\n' : '') + t; keep(); };
   if (session) form($('#ed'), async () => { const body = { title: f.title, base: f.base, summary: f.summary, mods: f.mods, risks: f.risks, params: f.params, path: f.path && f.path.steps.length ? f.path : null, parent }; const r = isNew ? await api('plans', 'POST', body) : await api('plans/' + id, 'PUT', body); store.set(slot, null); toast('Submitted. It becomes public after approval.'); location.hash = '#/plan/' + r.id; }); else $('#ed').addEventListener('submit', (e) => e.preventDefault());
   $$('[data-mode]').forEach((b) => { b.onclick = () => mode(b.dataset.mode); });
@@ -257,7 +383,7 @@ async function edit(id, q) {
 }
 
 // ---------------------------------------------------------------- compare, fares, account
-const needName = (why) => h`<div class="wrap page"><h1>${why}</h1><p style="margin-top:14px">You need a name and a secret key first. It takes a few seconds, and no email address is necessary.</p><a class="btn main" href="#/account">Make a name</a></div>`;
+const needName = (why) => h`<div class="wrap page"><h1>${why}</h1><p style="margin-top:14px">You need a name and a secret key first. It takes a few seconds, and no email address is necessary.</p><a class="btn main" href="#/account">Sign in or create an account</a></div>`;
 async function compare() {
   if (!session) { main.innerHTML = put(needName('Which plan is better?')); return; }
   main.innerHTML = put(h`<div class="wrap page"><h1>Which plan is better?</h1><p style="margin-top:14px">Each answer moves both plans in the rating. The server chooses the pair, and you see each pair once.</p><div id="pr"><p>Loading two plans...</p></div></div>`);
@@ -270,7 +396,7 @@ async function fares() {
   main.innerHTML = put(h`<div class="wrap page"><h1>Fare bids</h1><p style="margin-top:14px">What would you pay for a seat to Titan? A bid is not binding, and nobody will ask you for money. The table shows amounts and dates, but never names.</p><div id="b"><p>Loading bids...</p></div></div>`);
   const show = (d) => { const el = $('#b'), m = d.mine; if (!el) return; const p = d.bids.map((x) => x.price).sort((a, b) => a - b), med = p.length ? p[Math.floor(p.length / 2)] : 0;
     el.innerHTML = put(h`<section class="split" style="margin-top:32px"><div><h2>${d.bids.length ? `${many(d.bids.length, 'bid')} for ${many(d.seats, 'seat')}` : 'No bids yet'}</h2>${d.bids.length > 0 && h`<p>The bids add up to ${usd(d.total)}. The middle bid is ${usd(med)} for each seat.</p><div class="scroll"><table><thead><tr><th class="num">Price per seat<th class="num">Seats<th>Leave<th>Return</thead>${d.bids.slice(0, 100).map((x) => h`<tr><td class="num"><b>$${n0(x.price)}</b><td class="num">${n0(x.passengers)}<td>${x.depart ? date(x.depart) : 'any date'}<td>${x.ret ? date(x.ret) : 'one way'}`)}</table></div>`}</div>
-      <div class="box"><h2>${m ? 'Your bid' : 'Place a bid'}</h2>${session ? h`<form><div class="field"><label for="price">Price per seat, in dollars</label><input id="price" name="price" type="number" min="0" max="1000000000000" step="1" required value="${m?.price}"></div><div class="field"><label for="pas">Seats</label><input id="pas" name="passengers" type="number" min="1" max="10000" required value="${m?.passengers ?? 1}"></div><div class="field"><label for="dep">Leave Earth (optional)</label><input id="dep" name="depart" type="date" value="${m?.depart}"></div><div class="field"><label for="ret">Return to Earth (optional)</label><small>Leave this empty to stay.</small><input id="ret" name="ret" type="date" value="${m?.ret}"></div><div class="row"><button class="main">${m ? 'Change my bid' : 'Place a bid'}</button>${m && h`<button type="button" id="wd">Withdraw it</button>`}</div></form>` : h`<p><a href="#/account">Sign in or make a name</a> to bid.</p>`}</div></section>`);
+      <div class="box"><h2>${m ? 'Your bid' : 'Place a bid'}</h2>${session ? h`<form><div class="field"><label for="price">Price per seat, in dollars</label><input id="price" name="price" type="number" min="0" max="1000000000000" step="1" required value="${m?.price}"></div><div class="field"><label for="pas">Seats</label><input id="pas" name="passengers" type="number" min="1" max="10000" required value="${m?.passengers ?? 1}"></div><div class="field"><label for="dep">Leave Earth (optional)</label><input id="dep" name="depart" type="date" value="${m?.depart}"></div><div class="field"><label for="ret">Return to Earth (optional)</label><small>Leave this empty to stay.</small><input id="ret" name="ret" type="date" value="${m?.ret}"></div><div class="row"><button class="main">${m ? 'Change my bid' : 'Place a bid'}</button>${m && h`<button type="button" id="wd">Withdraw it</button>`}</div></form>` : h`<p><a href="#/account">Sign in or create an account</a> to bid.</p>`}</div></section>`);
     if (session) form($('form', el), async (f) => { show(await api('bids', 'POST', f)); toast('Bid saved.'); }); act($('#wd'), async () => { show(await api('bids', 'DELETE')); toast('Bid withdrawn.'); }); };
   try { show(await api('bids')); } catch (e) { $('#b').innerHTML = put(h`<p class="err">${e.message}</p>`); }
 }
@@ -278,7 +404,7 @@ const keyBox = (key) => h`<p class="key">${key}</p><div class="row"><button clas
 function keyActions(name, key) { act($('#copy'), async () => { await navigator.clipboard.writeText(key); toast('Copied.'); }); $('#dl').onclick = () => download('titan-key.txt', `Colonize Titan\nName: ${name}\nSecret key: ${key}\n`); }
 async function account() {
   if (!session) {
-    main.innerHTML = put(h`<div class="wrap page"><h1>Your name</h1><section class="split" style="margin-top:32px"><div class="box"><h2>Make a name</h2><form id="reg"><div class="field"><label for="rn">Public name</label><input id="rn" name="name" required minlength="2" maxlength="40" autocomplete="nickname"></div><div class="field"><label for="re">Email (optional)</label><small>Only the contest administrator can see it. The site never sends mail.</small><input id="re" name="email" type="email" maxlength="200" autocomplete="email"></div><label class="check"><input type="checkbox" name="agree" value="1" required><span>I am at least 13, and I agree to the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</span></label><button class="main" style="margin-top:14px">Make a name</button></form></div>
+    main.innerHTML = put(h`<div class="wrap page"><h1>Your account</h1><p style="margin-top:14px">New here? Choose a public name and save the secret key you receive. Returning visitors can sign in with their key.</p><section class="split" style="margin-top:32px"><div class="box"><h2>Create an account</h2><form id="reg"><div class="field"><label for="rn">Public name</label><input id="rn" name="name" required minlength="2" maxlength="40" autocomplete="nickname"></div><div class="field"><label for="re">Email (optional)</label><small>Only the contest administrator can see it. The site never sends mail.</small><input id="re" name="email" type="email" maxlength="200" autocomplete="email"></div><label class="check"><input type="checkbox" name="agree" value="1" required><span>I am at least 13, and I agree to the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</span></label><button class="main" style="margin-top:14px">Create account</button></form></div>
       <div class="box"><h2>I have a key</h2><form id="in"><div class="field"><label for="ik">Secret key</label><input id="ik" name="key" required autocomplete="off" spellcheck="false" placeholder="titan-..."></div><button class="main">Sign in</button></form></div></section></div>`);
     form($('#reg'), async (f) => { const r = await api('register', 'POST', { ...f, agree: !!f.agree }); session = r; store.set('session', r); store.set('judge', null); showWho(); main.innerHTML = put(h`<div class="wrap page"><h1>Keep this key</h1><p style="margin-top:14px">You are ${r.name}. This key is the only way to sign in on another device, and the site cannot send it to you again.</p>${keyBox(r.key)}<p style="margin-top:28px"><a href="#/plans">Go to the plans</a></p></div>`); keyActions(r.name, r.key); });
     form($('#in'), async (f) => { const old = session; session = { key: f.key.trim() }; try { const m = await api('me'); session.name = m.name; store.set('session', session); showWho(); route(); } catch (e) { session = old; throw e.status === 401 ? new Error('No account has that key. Check for missing characters.') : e; } });
@@ -288,7 +414,7 @@ async function account() {
   let me; try { me = await api('me'); } catch (e) { if (e.status === 401) { session = null; store.set('session', null); showWho(); toast('That key no longer works. Sign in again.'); return account(); } main.innerHTML = put(h`<div class="wrap page"><p class="err">${e.message}</p></div>`); return; }
   store.set('judge', me.judge || null);
   const word = { pending: 'waiting for approval', live: 'public', returned: 'returned to you', replaced: 'replaced' };
-  main.innerHTML = put(h`<div class="wrap page"><h1>${me.name}</h1>${me.judge && h`<p style="margin-top:14px">You are a reviewer. Open any plan to mark it for the leaderboard.</p>`}${me.officer && h`<p style="margin-top:14px"><a class="btn main" href="#/office">Open the grant office</a></p>`}${me.panels.map((p) => h`<p style="margin-top:14px"><b>Grant judge:</b> <a href="#/round/${p.id}">${p.title}</a>${p.status === 'invited' && ' (answer the invitation)'}</p>`)}<section class="split" style="margin-top:32px"><div><h2>Your plans</h2>${me.plans.length ? h`<table>${me.plans.map((p) => h`<tr><td><a class="t" href="#/plan/${p.id}">${p.title}</a><br><small>${p.status === 'removed' ? 'removed by the administrator' : `Latest version: ${word[p.rev_status]}`}${p.note && `. ${p.note}`}</small>`)}</table>` : h`<p>You have not submitted a plan.</p><a class="btn main" href="#/edit/new">Write a plan</a>`}</div><div class="box"><h2>Your secret key</h2><details><summary>Show the key</summary><div>${keyBox(session.key)}</div></details><p><small>Save the key before you sign out. The site cannot send it to you.</small></p><button id="out">Sign out of this browser</button></div></section>
+  main.innerHTML = put(h`<div class="wrap page"><h1>${me.name}</h1>${me.judge && h`<p style="margin-top:14px">You are a reviewer. Open any plan to mark it for the leaderboard.</p>`}${me.officer && h`<p style="margin-top:14px"><a class="btn main" href="#/office">Open the grant office</a></p>`}${me.panels.map((p) => h`<p style="margin-top:14px"><b>Grant judge:</b> <a href="#/round/${p.id}">${p.title}</a>${p.status === 'invited' && ' (answer the invitation)'}</p>`)}<section class="split" style="margin-top:32px"><div><h2>Your plans</h2>${me.plans.length ? h`<table>${me.plans.map((p) => h`<tr><td><a class="t" href="#/plan/${p.id}">${p.title}</a><br><small>${p.status === 'removed' ? 'removed by the administrator' : `Latest version: ${word[p.rev_status]}`}${p.note && `. ${p.note}`}</small>`)}</table>` : h`<p>You have not submitted a plan.</p><a class="btn main" href="${guidedPlan}">Start with Ines</a><a class="btn" href="#/edit/new">Start from scratch</a>`}</div><div class="box"><h2>Your secret key</h2><details><summary>Show the key</summary><div>${keyBox(session.key)}</div></details><p><small>Save the key before you sign out. The site cannot send it to you.</small></p><button id="out">Sign out of this browser</button></div></section>
     <section><h2>Your data</h2><p>Download everything that the site stores about you, or delete your account. The <a href="/privacy">privacy policy</a> says what deletion cannot remove.</p><div class="row"><button id="exp">Download my data</button></div><details style="margin-top:18px"><summary>Delete my account</summary><form id="del"><p>This removes your plans, votes, bids, comments, email address and name. It cannot be undone.</p><div class="field"><label for="cf">Type your public name to confirm</label><input id="cf" name="confirm" required autocomplete="off"></div><button>Delete my account</button></form></details></section></div>`);
   act($('#exp'), async () => download('titan-my-data.json', JSON.stringify(await api('me/export'), null, 1)));
   form($('#del'), async (f) => { await api('me/delete', 'POST', f); session = null; store.set('session', null); store.set('judge', null); showWho(); toast('Your account is deleted.'); location.hash = '#/'; });
@@ -323,10 +449,11 @@ const G = makeGrants({ $, $$, h, raw, put, api, form, act, toast, date, n0, many
 async function route() {
   live.splice(0).forEach((x) => { try { x.destroy(); } catch {} });
   const [path, qs] = location.hash.replace(/^#/, '').split('?'), parts = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
-  if (location.hash === '#main') return main.focus();
+
+  if (location.hash === '#main') parts.length = 0;
   const [page = '', id] = parts, table = { '': home, board, plans, plan: () => plan(id), edit: () => edit(id || 'new', q), compare, fares, rules, account, admin: adminPage, grants: G.grants, round: () => G.round(id), office: G.office, audit: G.audit };
-  $$('#nav a').forEach((a) => { const own = a.getAttribute('href').slice(2); (own === page || (own === 'plans' && ['plan', 'edit'].includes(page)) || (own === 'grants' && ['round', 'office', 'audit'].includes(page))) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  scrollTo(0, 0); document.title = ({ '': 'Colonize Titan', board: 'Board', plans: 'Plans', plan: 'Plan', edit: 'Edit a plan', compare: 'Compare', fares: 'Fare bids', rules: 'Rules', account: 'Your name', admin: 'Administration', grants: 'Grants', round: 'Grant round', office: 'Grant office', audit: 'Record of decisions' }[page] || 'Not found') + (page ? ' | Colonize Titan' : ': plan a colony and build it together');
+  $$('#nav a,#who').forEach((a) => { const own = a.getAttribute('href').slice(2); (own === page || (own === 'plans' && ['plan', 'edit'].includes(page)) || (own === 'grants' && ['round', 'office', 'audit'].includes(page))) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  closeMenu(); main.focus({preventScroll:true}); scrollTo(0, 0); document.title = ({ '': 'Colonize Titan', board: 'Board', plans: 'Plans', plan: 'Plan', edit: 'Edit a plan', compare: 'Compare', fares: 'Fare bids', rules: 'Rules', account: 'Your name', admin: 'Administration', grants: 'Grants', round: 'Grant round', office: 'Grant office', audit: 'Record of decisions' }[page] || 'Not found') + (page ? ' | Colonize Titan' : ': plan a colony and build it together');
   if (page && !state) loadState();
   try { await (table[page] || (() => { main.innerHTML = '<div class="wrap page"><h1>There is no page here</h1><p style="margin-top:14px"><a href="#/">Go to the settlement</a></p></div>'; }))(); } catch (e) { console.error(e); main.innerHTML = put(h`<div class="wrap page"><h1>This page did not load</h1><p style="margin-top:14px">${e.message}</p></div>`); }
 }
