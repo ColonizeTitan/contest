@@ -18,17 +18,18 @@ export function solids(kind, x, z, angle = 0, index = 0) {
   }
   const box = (dx, dz, w, d, top) => add(dx, dz, top, 0, w/2, d/2);
   switch (kind) {
-    case 'homes': {
-      const r = 2.5 - (index % 3)*.3;
-      add(0, 0, 1.2 + r, r);
-      add(0, 0, 2.4 + r, .25);
-      box(0, r + .4, 1.65, 1, 2.6);
-      box(0, r + 1.35, 1.2, 1.45, 1.8);
+    case 'homes':
+      if (index === 1) box(5.5, 0, 4, 3, 3.85);
+      add(0, 0, 6.1, 4.08);
+      add(0, 0, 7.1, .1);
+      box(0, 4.4, 2, 1.5, 3.92);
+      box(0, 6, 1.85, 1.8, 2.05);
       break;
-    }
     case 'food':
-      box(0, 0, 7.2, 2.9, 2.45);
-      box(1.85, 1.75, 1, .45, 1.1);
+      box(0, 0, 7.2, 2.9, 4.76);
+      box(4, 0, 1.5, 2, 3.92);
+      box(5.6, 0, 1.8, 1.85, 2.05);
+      box(1.85, 1.75, 1, .45, 1.5);
       break;
     case 'power': add(0, 0, 3.4, 2.65); break;
     case 'fuel':
@@ -37,6 +38,7 @@ export function solids(kind, x, z, angle = 0, index = 0) {
       break;
     case 'ice':
       box(0, 0, 3.1, 2.5, 2.5);
+      add(-.4, -1.25, 2.16, .58);
       add(-.4, 0, 5.2, .7);
       box(3, 0, 4, 1, 2.7);
       box(5.2, 0, 2.1, 3.5, 1.3);

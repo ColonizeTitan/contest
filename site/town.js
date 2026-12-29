@@ -1,12 +1,12 @@
 // The 3D settlement and the transit ship. One instance per visible view.
 import * as T from './vendor/three.js';
 import { titanSky, ridges } from './sky.js?v=10';
-import { drive, navigation, route, solids } from './navigation.js';
-import * as M from './models.js?v=10';
+import { drive, navigation, route, solids } from './navigation.js?v=12';
+import * as M from './models.js?v=12';
 
 export const JOBS = {
-  homes:   { name: 'Homes',         verb: 'Raise a dome',       item: 'panels',         at: [-15, -8],  door: [-10, -4],  color: 0xe9e2f2 },
-  food:    { name: 'Greenhouse',    verb: 'Plant a bed',        item: 'seed trays',     at: [-25, 9],   door: [-18, 9],   color: 0xd98be0 },
+  homes:   { name: 'Homes',         verb: 'Raise a dome',       item: 'panels',         at: [-15, -8],  door: [-8, -4],  color: 0xe9e2f2 },
+  food:    { name: 'Greenhouse',    verb: 'Plant a bed',        item: 'seed cases',     at: [-25, 9],   door: [-17, 9],   color: 0xd98be0 },
   power:   { name: 'Reactor',       verb: 'Service the reactor', item: 'fuel rods',     at: [25, -17],  door: [19, -12],  color: 0xf4d06f },
   ice:     { name: 'Ice works',     verb: 'Haul ice',           item: 'ice blocks',     at: [19, 9],    door: [14, 6],    color: 0xbfe3f2 },
   fuel:    { name: 'Methane plant', verb: 'Fill the tanks',     item: 'valves',         at: [6, -26],   door: [5, -18],   color: 0x86a8d8 },
@@ -17,7 +17,7 @@ export const hasWebGL = () => { try { const c = document.createElement('canvas')
 const SKY = 0xffc172, GROUND = 0xae603b;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const noise = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.09) + 0.5 * Math.sin(x * 0.27 + z * 0.19);
-const height = (x, z) => { const d = Math.hypot(x, z); return d < 34 ? 0 : Math.min(1, (d - 34) / 25) * (1.4 + 1.6 * noise(x, z)); };
+const height = (x, z) => { const d = Math.hypot(x, z); return d < 46 ? 0 : Math.min(1, (d - 46) / 19) * (1.4 + 1.6 * noise(x, z)); };
 
 export function createTown(box, opts) {
   const { people = [], onTalk = () => {}, onShiftDone = () => {}, onHud = () => {}, onExplore = () => {}, playable = true } = opts;
@@ -43,7 +43,8 @@ export function createTown(box, opts) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 4)); g.setIndex(idx); return g; })();
   const shade = (g, x, z, w, d = w) => { const o = mesh(blot, skin.shade, x, 0.03, z); o.scale.set(w, 1, d); g.add(o); return o; };
 
-  const spread = { homes: [[0, 0], [-6, -2], [-2, -7], [-8, 5], [-9, -8], [-14, -1]], food: [[0, 0], [0, 4], [0, 8], [-9, 0], [-9, 4], [-9, 8]], power: [[0, 0], [5, 0], [0, -6], [5, -6], [10, -1], [10, -7]],
+  const spread = { homes: [[0, 0], [-11, 0], [-3, -10], [-14, -10], [-21, 1], [-21, 11]],
+    food: [[0, 0], [0, 5], [0, 10], [-12, 0], [-12, 5], [-12, 10]], power: [[0, 0], [5, 0], [0, -6], [5, -6], [10, -1], [10, -7]],
     ice: [[0, 0], [2, 7], [10, 1], [11, 8], [3, 14], [12, 15]], fuel: [[0, 0], [5, -1], [-5, -1], [2.5, -6], [-2.5, -6], [7.5, -6]], science: [[0, 0], [-5, -3], [4, -4], [-9, 1], [-3, -8], [-11, -6]] };
   const built = Object.entries(JOBS).flatMap(([k, j]) => spread[k].map(([x, z]) => [j.at[0] + x, j.at[1] + z]));
 
@@ -96,7 +97,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
       if (playable && s > .65 && Math.hypot(rx,z) < 46) {
         world.add([{ x:rx, z, c:1, s:0, w:0, d:0, radius:s*.6, top:o.position.y+s*.35 }]);
       }
-      o.scale.set(s * 1.4, s * 0.7, s); o.rotation.y = a; o.updateMatrix(); rock.setMatrixAt(i, o.matrix); rock.setColorAt(i, tone.set(0xb87a59).multiplyScalar(0.78 + ((i * 5231) % 100) / 220));
+      o.scale.set(s * 1.4, s * 0.7, s); o.rotation.y = a; o.updateMatrix(); rock.setMatrixAt(i, o.matrix); rock.setColorAt(i, tone.set(i % 9 ? 0xb87a59 : 0xc5cfde).multiplyScalar(0.78 + ((i * 5231) % 100) / 220));
     }
     rock.castShadow = true; land.add(rock);
     // Small angular ice fragments alongside the main tracks.
@@ -118,9 +119,11 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   for (const [id, j] of Object.entries(JOBS)) {
     const g = new T.Group(); g.position.set(j.at[0], 0, j.at[1]); land.add(g);
     const pad = mesh(new T.RingGeometry(2.1, 2.3, 28), new T.MeshBasicMaterial({ color: 0xffe0a6 })); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.04; g.add(pad);
-    const same = { food: 1, power: 1, ice: 1, fuel: 1 }[id], units = spread[id].map(([x, z], i) => { const u = model(id + (same ? '' : i), () => M.UNITS[id](i)); u.position.set(x, 0, z); if (id === 'homes') u.rotation.y = Math.atan2(-j.at[0] - x, -j.at[1] - z); // doors face the plaza
+    const same = { food: 1, power: 1, ice: 1, fuel: 1 }[id], units = spread[id].map(([x, z], i) => { const u = model(id + (same ? '' : i), () => M.UNITS[id](i)); u.position.set(x, 0, z);
+      // Align the passage with the first home and turn the west stairs into the gap.
+      if (id === 'homes') u.rotation.y = i === 1 ? 0 : i === 4 ? Math.PI/4 : Math.atan2(-j.at[0] - x, -j.at[1] - z);
       if (playable) world.add(solids(id, j.at[0]+x, j.at[1]+z, u.rotation.y, i), u);
-      shade(u, id === 'ice' ? 0.8 : 0, 0, ...({ homes: [3.6], food: [5, 2.6], power: [3.6], ice: [4.2, 2.8], fuel: [3], science: [2.4] })[id]);
+      shade(u, id === 'ice' ? 0.8 : 0, 0, ...({ homes: [5.6], food: [5, 2.6], power: [3.6], ice: [4.2, 2.8], fuel: [3], science: [2.4] })[id]);
       const turn = M.SPIN[id]?.(i); if (turn) { const o = model('spin' + id, () => turn[0]); o.position.set(turn[1], turn[2], turn[3]); o.userData.turn = turn[4]; u.add(o); turning.push(o); }
       u.visible = false; u.userData.grow = 1; g.add(u); return u; });
     { const dx = j.door[0], dz = j.door[1], L = Math.hypot(dx, dz), k = model('rack' + id, () => M.RACK(id)); k.position.set(dx - dz / L * 2.6, 0, dz + dx / L * 2.6); k.rotation.y = Math.atan2(-k.position.x, -k.position.z); shade(k, 0, 0, 1.5, 0.9); land.add(k); racks.push(k.position); if (playable) world.add(solids('rack', k.position.x, k.position.z, k.rotation.y)); } // a rack of the goods that this place needs
@@ -188,7 +191,12 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     const size = row.pop ? Math.min(6, 1 + Math.floor(Math.log2(Math.max(1, row.pop / 6)))) : Math.min(6, Math.max(1, Math.round(Math.log2(p.crew / 6)) + 1));
     setLevels({ homes: size, food: p.garden ? Math.max(1, Math.round(size * p.garden / 40)) : 0, power: Math.max(1, Math.round(size * Math.min(1.5, p.power / 14))), ice: Math.ceil(size / 2), fuel: Math.ceil(size / 2), science: 1 });
     const on = row.pop > 0, dim = row.events.some((e) => (e.id === 'reactor' && !e.ok) || e.id === 'cold');
-    lit.emissiveIntensity = on ? (dim ? 0.25 : 1) : 0; lit.color.set(on ? 0xffd98a : 0x4a4055); grow.emissiveIntensity = on && !dim ? 0.75 : 0.05; pane.emissiveIntensity = on && !dim ? 0.35 : 0.02;
+    lit.emissiveIntensity = on ? (dim ? 0.25 : 1) : 0; lit.color.set(on ? 0xffd98a : 0x4a4055);
+    // As in sim.js, life support gets the first 3 kW per person.
+    const lamps = on ? Math.min(dim ? .15 : 1, Math.max(0, (p.power-3)/8)) : 0;
+    grow.emissiveIntensity = .75 * lamps;
+    grow.color.set(0xc77bd6).multiplyScalar(.1 + .9 * lamps);
+    pane.emissiveIntensity = .35 * lamps;
     const most = Math.min(10, p.crew), shown = Math.min(PEOPLE_MAX, Math.ceil(row.pop / Math.max(1, p.crew) * most)), bots = Math.min(CREW - PEOPLE_MAX, Math.max(3, Math.ceil(Math.max(most, shown) * 1.5)));
     crew.forEach((g, i) => { g.visible = i < PEOPLE_MAX ? i < shown : i - PEOPLE_MAX < bots; }); working = on;
   }
@@ -401,6 +409,8 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
           }
         } else if (!calm.matches && (c.wait -= dt) < 0) {
           c.goal = new T.Vector3(c.home.x + Math.random()*6-3, 0, c.home.z + Math.random()*6-3);
+          // Keep the shift delivery circles clear while people wander.
+          if (Object.values(JOBS).some(({door}) => Math.hypot(door[0]-c.goal.x, door[1]-c.goal.z) < 2.4)) c.goal = null;
         }
         stance(c.g,t,!!c.goal);
       }
@@ -410,7 +420,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
       if (!calm.matches && !drag) yaw += dt * 0.04;
       if (space.visible) { ring.rotation.z += shipRpm * 2 * Math.PI / 60 * dt; look.set(0, 0, 0); cam.position.set(Math.sin(yaw * 0.6 + 0.5) * 24, 6 + pitch * 8, Math.cos(yaw * 0.6 + 0.5) * 24); }
       else { look.set(-2, 1, -7); cam.position.set(Math.sin(yaw) * 44 * Math.cos(pitch) - 2, 6 + Math.sin(pitch) * 34, Math.cos(yaw) * 44 * Math.cos(pitch) - 5);
-        crew.forEach((g, i) => { if (!g.visible) return; if (working) g.userData.a += dt * 0.03 * (i % 2 ? 1 : -1); const a = g.userData.a, r = 4 + (i * 37 % 100) / 7; g.position.set(Math.cos(a) * r - 2, 0, Math.sin(a) * r); g.rotation.y = -a + (i % 2 ? 0 : Math.PI); stance(g, t + i, working); }); }
+        crew.forEach((g, i) => { if (!g.visible) return; if (working) g.userData.a += dt * 0.03 * (i % 2 ? 1 : -1); const a = g.userData.a, r = 3 + (i * 37 % 100) / 20; g.position.set(Math.cos(a) * r - 2, 0, Math.sin(a) * r); g.rotation.y = -a + (i % 2 ? 0 : Math.PI); stance(g, t + i, working); }); }
     }
     sky.position.copy(cam.position);
     cam.lookAt(look);
@@ -443,7 +453,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     });
     for (const c of crowd) place(c.el,c.g.position.x,c.g.position.y+c.g.userData.tall,c.g.position.z,shift ? 0 : intro ? 13 : 21);
     for (const [id,j] of Object.entries(JOBS)) {
-      place(sites[id].el,j.at[0],id === 'science' ? 8.5 : 5.2,j.at[1],(intro && id === "science") || (shift && shift.id !== id) ? 0 : 55);
+      place(sites[id].el,j.at[0],id === 'science' ? 8.5 : id === 'homes' ? 7.6 : 5.6,j.at[1],(intro && id === "science") || (shift && shift.id !== id) ? 0 : 55);
     }
   }
   function loop() {

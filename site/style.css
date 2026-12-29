@@ -114,7 +114,7 @@ label { font-weight: 700; } .field { margin: 0 0 18px; max-width: 68ch; } .field
 #instructions .x { float:right; }
 #instructions h3 { margin-top:20px; }
 #fallback { position:absolute; right:5vw; bottom:20px; color:white; padding:12px; background:var(--night); width:min(52%,340px); border-radius:8px; font-size:.88rem; margin:0; }
-#stage.flat #gl, #gl:empty { background:url(settlement.webp) 72% center/cover; }
+#stage.flat #gl, #gl:empty { background:url(settlement.webp?v=12) 72% center/cover; }
 #stage .talk :focus-visible, #stage dialog :focus-visible { outline-color:var(--act); }
 #stage #first:focus-visible, #stage #guide:focus-visible { outline-color:white; }
 #stage #gl canvas:focus-visible { outline-color:white; }
