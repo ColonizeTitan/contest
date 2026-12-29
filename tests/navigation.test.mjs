@@ -20,7 +20,7 @@ test('turning in place changes the heading and forward/back follow it', () => {
 });
 
 test('all scenery stops walking even in a long frame, with clearance to fly above it', () => {
-  for (const kind of ['homes','food','power','ice','fuel','science','rack','rover','lamp','lander','pipe']) {
+  for (const kind of ['homes','food','power','ice','fuel','science','rack','rover','lamp','lander']) {
     const world = navigation();
     world.add(solids(kind,0,0));
     const player = suit(kind === "lamp" ? .11 : 0,8);
@@ -109,4 +109,29 @@ test('passage follows the second home and farm stairs face east', () => {
   world.add(solids('food',10,0));
   assert.ok(world.hit(16,0,0));
   assert.equal(world.hit(18,0,0),null);
+});
+
+test('methane branches meet the lake line as their tanks appear', async () => {
+  const { tanks, runs, outlet, pipeHeight } = await import('../site/methane.js');
+  const world = navigation();
+  const units = tanks.map(([x,z], i) => {
+    const unit = {visible:false};
+    world.add(solids('fuel',6+x,-26+z,0,i),unit);
+    return unit;
+  });
+  assert.equal(world.hit(18,-29.5,0),null);
+  for (const [i,[x,z]] of tanks.entries()) {
+    units[i].visible = true;
+    const branch = runs(i)[0];
+    assert.equal(branch.x,outlet);
+    assert.equal(Math.abs(branch.z),branch.dz/2);
+    assert.equal(z + 2*branch.z,-3.5);
+    for (let d = 0; d <= 3.5; d += .25) {
+      assert.ok(world.hit(6+x+outlet,-26+z+Math.sign(branch.z)*d,0));
+    }
+    for (let u = 6+x+outlet; u < 35; u += .25) {
+      assert.ok(world.hit(u,-29.5,0));
+      assert.equal(world.hit(u,-29.5,pipeHeight+.22),null);
+    }
+  }
 });

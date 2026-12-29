@@ -1,8 +1,10 @@
 // The 3D settlement and the transit ship. One instance per visible view.
 import * as T from './vendor/three.js';
 import { titanSky, ridges } from './sky.js?v=10';
-import { drive, navigation, route, solids } from './navigation.js?v=12';
-import * as M from './models.js?v=12';
+import { drive, navigation, route, solids } from './navigation.js?v=13';
+import * as M from './models.js?v=13';
+
+import { tanks } from './methane.js';
 
 export const JOBS = {
   homes:   { name: 'Homes',         verb: 'Raise a dome',       item: 'panels',         at: [-15, -8],  door: [-8, -4],  color: 0xe9e2f2 },
@@ -45,7 +47,7 @@ export function createTown(box, opts) {
 
   const spread = { homes: [[0, 0], [-11, 0], [-3, -10], [-14, -10], [-21, 1], [-21, 11]],
     food: [[0, 0], [0, 5], [0, 10], [-12, 0], [-12, 5], [-12, 10]], power: [[0, 0], [5, 0], [0, -6], [5, -6], [10, -1], [10, -7]],
-    ice: [[0, 0], [2, 7], [10, 1], [11, 8], [3, 14], [12, 15]], fuel: [[0, 0], [5, -1], [-5, -1], [2.5, -6], [-2.5, -6], [7.5, -6]], science: [[0, 0], [-5, -3], [4, -4], [-9, 1], [-3, -8], [-11, -6]] };
+    ice: [[0, 0], [2, 7], [10, 1], [11, 8], [3, 14], [12, 15]], fuel: tanks, science: [[0, 0], [-5, -3], [4, -4], [-9, 1], [-3, -8], [-11, -6]] };
   const built = Object.entries(JOBS).flatMap(([k, j]) => spread[k].map(([x, z]) => [j.at[0] + x, j.at[1] + z]));
 
   const PLAZA = [0, 0], routes = Object.values(JOBS).map((j) => [PLAZA, j.door]).concat([[PLAZA, [-13.4, 20]]]);
@@ -119,7 +121,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
   for (const [id, j] of Object.entries(JOBS)) {
     const g = new T.Group(); g.position.set(j.at[0], 0, j.at[1]); land.add(g);
     const pad = mesh(new T.RingGeometry(2.1, 2.3, 28), new T.MeshBasicMaterial({ color: 0xffe0a6 })); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.04; g.add(pad);
-    const same = { food: 1, power: 1, ice: 1, fuel: 1 }[id], units = spread[id].map(([x, z], i) => { const u = model(id + (same ? '' : i), () => M.UNITS[id](i)); u.position.set(x, 0, z);
+    const same = { food: 1, power: 1, ice: 1 }[id], units = spread[id].map(([x, z], i) => { const u = model(id + (same ? '' : i), () => M.UNITS[id](i)); u.position.set(x, 0, z);
       // Align the passage with the first home and turn the west stairs into the gap.
       if (id === 'homes') u.rotation.y = i === 1 ? 0 : i === 4 ? Math.PI/4 : Math.atan2(-j.at[0] - x, -j.at[1] - z);
       if (playable) world.add(solids(id, j.at[0]+x, j.at[1]+z, u.rotation.y, i), u);
@@ -130,10 +132,10 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     const el = document.createElement('div'); el.className = 'sign'; el.textContent = j.name; labels.append(el);
     sites[id] = { g, pad, units, el, level: 0 };
   }
-  const setLevels = (lv, animate = false) => { for (const id in sites) { const s = sites[id], n = Math.min(6, lv[id] || 0); s.units.forEach((u, i) => { if (i < n && !u.visible && animate && !calm.matches) u.userData.grow = 0.02; u.visible = i < n; }); s.pad.visible = n === 0; s.level = n; } };
-  { // landing pad, lander, rover, lamps, paths and the pipe to the lake
+  const setLevels = (lv, animate = false) => { for (const id in sites) { const s = sites[id], n = Math.min(6, lv[id] || 0); s.units.forEach((u, i) => { if (i < n && !u.visible && id !== 'fuel' && animate && !calm.matches) u.userData.grow = 0.02; u.visible = i < n; }); s.pad.visible = n === 0; s.level = n; } };
+  { // landing pad, lander, rover, lamps and paths
     const put = (key, parts, x, z, a = 0) => { const g = model(key, parts); g.position.set(x, 0, z); g.rotation.y = a; land.add(g); if (playable) world.add(solids(key,x,z,a)); return g; };
-    put('lander', M.LANDER, -17, 24, 0.6); shade(put('rover', M.ROVER, -8.5, 17.5, 2.2), 0, 0, 1.9, 2.7); put('pipe', () => M.PIPE(30), 11.5, -29);
+    put('lander', M.LANDER, -17, 24, 0.6); shade(put('rover', M.ROVER, -8.5, 17.5, 2.2), 0, 0, 1.9, 2.7);
     for (let i = 0; i < 6; i++) { if (i === 1) continue; const a = i * Math.PI / 3 + 0.35; put('lamp', M.LAMP, Math.cos(a) * 6.2, Math.sin(a) * 6.2, -a + Math.PI); }
     const p = [], c = [], idx = [], across = [[-1.35, 0], [-0.9, 0.32], [-0.5, 0.16], [0, 0.3], [0.5, 0.16], [0.9, 0.32], [1.35, 0]]; // trodden paths with two wheel tracks
     for (const [[ax, az], [bx, bz]] of routes) { const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, n = Math.ceil(L / 1.2); for (let i = 0; i <= n; i++) { const t = i / n * L, w = Math.sin(t * 0.5 + ax) * 0.25, fade = Math.min(1, Math.max(0, (t - 3.2) / 3), (L - t) / 2 + 0.2);
