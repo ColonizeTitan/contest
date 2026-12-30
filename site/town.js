@@ -15,7 +15,7 @@ export const JOBS = {
   fuel:    { name: 'Methane plant', verb: 'Fill the tanks',     item: 'valves',         at: [6, -26],   door: [5, -18],   color: 0x86a8d8, from: 'rover', put: 'Fit the valves on the lake line' },
   science: { name: 'Science mast',  verb: 'Catch air samples',  item: 'sample balloons', at: [-12, -27], door: [-9, -21], color: 0x9fd8b5, fly: true, from: 'air', put: 'Tie the balloons down at the mast' },
 };
-const SOURCES = { lander: ['at the lander', -13.1, 18.4, .82, .58], rover: ['at the rover', -4.6, 14.4, .6, -.8], shore: ['at the lake shore', 34.5, 1, 0, 1], air: ['in the air', -7, -18] };
+const SOURCES = { lander: ['at the lander', -13.1, 18.4, .82, .58], rover: ['at the rover', -4.6, 14.4, .6, -.8], shore: ['at the lake shore', 34.5, 1, 0, 1], air: ['in the air', -5.5, -15.5] };
 // Where each of a shift's four goods belongs: [x, y, z, turn, scale, where to stand (x, z)], in metres.
 // Domes and greenhouses go up on the next free foundation. The other jobs supply the first building of their kind.
 export function slots(id, [x, z], full = false) {
