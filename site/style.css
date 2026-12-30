@@ -125,6 +125,7 @@ label { font-weight: 700; } .field { margin: 0 0 18px; max-width: 68ch; } .field
 #stage #play:focus-visible, #stage #guide:focus-visible { outline-color:white; }
 #stage #gl canvas:focus-visible { outline-color:white; }
 .talk { border-radius:14px; }
+#stage:has(> #talk:not([hidden])) .controls { visibility:hidden; } /* they would show around its edges */
 .settlement { width:calc(100% - var(--gutter)*2); padding-top:34px; }
 .settlement h2 { font-size:clamp(1.55rem,2.5vw,2rem); letter-spacing:-.035em; }
 #work .top { margin-bottom:4px; }
@@ -206,7 +207,8 @@ label { font-weight: 700; } .field { margin: 0 0 18px; max-width: 68ch; } .field
 .vitals { display:flex; gap:22px; margin:0; padding:9px 16px 6px; background:#101421cc; border-radius:9px; }
 .vitals dt { font-size:.76rem; color:#c9c7d3; } .vitals dd { margin:0; font-weight:750; font-variant-numeric:tabular-nums; line-height:1.25; }
 .vitals:empty { display:none; }
-.card { position:absolute; left:var(--gutter); top:50%; transform:translateY(-46%); width:min(430px,40%); max-height:calc(100% - 150px); overflow:auto; color:#fff; z-index:1; padding:4px; }
+/* The card is centered between the progress bar and the bottom edge. */
+.card { position:absolute; inset:88px auto 20px calc(var(--gutter) - 4px); margin-block:auto; height:fit-content; width:min(430px,40%); max-height:calc(100% - 108px); overflow:auto; color:#fff; z-index:1; padding:4px; }
 .card h1 { font-size:clamp(1.7rem,2.9vw,2.5rem); margin-bottom:14px; outline:none; }
 .card .say p { font-size:1.08rem; line-height:1.5; }
 .card .a, .card .main { display:block; width:100%; text-align:left; color:#fff; background:#12152399; border:1px solid #ffffff66; border-radius:9px; padding:11px 16px 9px; margin-top:8px; }
@@ -225,6 +227,9 @@ label { font-weight: 700; } .field { margin: 0 0 18px; max-width: 68ch; } .field
 #stage.flat[data-shot=dark] #gl { background-image:url(scenes/dark.webp); } #stage.flat[data-shot=leak] #gl { background-image:url(scenes/leak.webp); }
 #stage.flat[data-shot=garden] #gl { background-image:url(scenes/garden.webp); } #stage.flat[data-shot=meeting] #gl { background-image:url(scenes/meeting.webp); }
 #stage.flat[data-shot=signal] #gl { background-image:url(scenes/signal.webp); } #stage.flat[data-shot=photo] #gl { background-image:url(scenes/photo.webp); }
+/* On short screens the page scrolls, so that no choice is cut off inside the card. */
+@media(min-width:800px) and (max-height:690px) { #stage[data-mission]:not(.exploring) { min-height:660px; } }
+@media(min-width:800px) and (max-height:500px) { #stage[data-mission]:not(.exploring) { min-height:720px; } }
 @media(max-width:799px) {
   #stage[data-mission] { height:auto; min-height:calc(100svh - 58px); background:var(--night); }
   #stage[data-mission] #gl { height:clamp(220px,36svh,330px); }
@@ -233,7 +238,7 @@ label { font-weight: 700; } .field { margin: 0 0 18px; max-width: 68ch; } .field
   #stage[data-mission] .top { inset:10px 12px auto; }
   #stage[data-mission] .track { gap:8px; width:100%; font-size:.76rem; } #stage[data-mission] .track li { flex:1; min-width:0; }
   .vitals { gap:14px; padding:6px 10px 3px; font-size:.86rem; }
-  .card { position:static; transform:none; width:auto; max-height:none; padding:18px var(--gutter) 28px; }
+  .card { position:static; margin:0; height:auto; width:auto; max-height:none; padding:18px var(--gutter) 28px; }
   #stage[data-mission] #mission { top:112px; }
 }
 @media(max-width:480px) { .card .faces { grid-template-columns:1fr; } }

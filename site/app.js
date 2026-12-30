@@ -71,7 +71,7 @@ function chart(el, { rows, kind, y, label, tip }) {
 
 // ---------------------------------------------------------------- shared settlement
 let live = []; // things to destroy when the page changes
-let Town = null; const town3d = async () => Town ||= await import('./town.js?v=15');
+let Town = null; const town3d = async () => Town ||= await import('./town.js?v=16');
 const JOB_NAMES = { homes: ['Homes', 'Raise a dome'], food: ['Greenhouse', 'Plant a bed'], power: ['Reactor', 'Service the reactor'], ice: ['Ice works', 'Haul ice'], fuel: ['Methane plant', 'Fill the tanks'], science: ['Science mast', 'Catch air samples'] };
 const STAGES = [3, 10, 30, 80, 200]; // shifts that add a building; every job starts with one
 
@@ -342,15 +342,15 @@ async function edit(id, q) {
   main.innerHTML = put(h`<div class="wrap page"><h1>${flown ? 'Your mission, on paper' : isNew ? 'Write a plan' : 'Edit your plan'}</h1><p style="margin-top:14px">${f.base !== 'blank' && h`Starting point: <b>${Sim.baseOf(f.base).title}</b>. `}${flown ? 'Your decisions are below, already written up. Give the plan a title and a summary, change what you would do differently, and submit it.' : 'Make decisions with Ines or adjust the settings yourself. Check the 30-year results, then complete the written plan.'} Your draft stays in this browser until you submit it.</p>${restored && h`<p>This is your saved draft. <button class="link" id="fresh">Discard draft</button></p>`}
     <div class="seg" role="group" aria-label="How to change the plan"><button type="button" data-mode="story">Play the story</button><button type="button" data-mode="all">All settings</button></div>
     <div class="row" style="margin-bottom:22px"><button class="link" id="toResult">See results</button><button class="link" id="toWritten">Go to written plan</button></div>
-    <form class="split" id="ed"><div id="tale"></div><div id="dials">
+    <form id="ed"><div class="split"><div id="tale"></div><div id="dials">
       <div class="field"><label for="base">Base plan</label><select id="base">${Sim.BASES.map((b) => h`<option value="${b.id}" ${b.id === f.base && raw('selected')}>${b.id === 'blank' ? b.name : `${b.name}: ${b.title}`}</option>`)}</select><small id="stated"></small></div>
       <div class="field"><label for="prop">Propulsion</label><select id="prop">${Object.entries(Sim.PROPULSION).map(([k, v]) => h`<option value="${k}">${v.name} (${v.min} years or more)</option>`)}</select></div>
       ${groups.map((g, i) => h`<details ${i < 2 && raw('open')}><summary>${g}</summary><div>${Object.keys(Sim.SLIDERS).filter((k) => Sim.SLIDERS[k][5] === g).map(slider)}</div></details>`)}
       <details open><summary>Safety equipment</summary><div>${Object.entries(Sim.FIXES).map(([k, [n]]) => h`<label class="check"><input type="checkbox" data-fix="${k}">${n}</label>`)}</div></details>
       <details><summary>Technology readiness today</summary><div><p><small>1 is an idea and 9 is proven in flight. Lower levels cost more research. The defaults are contest assumptions; change them if you have better evidence, and say why in your text.</small></p>${Object.entries(Sim.TECH).map(([k, [n]]) => h`<div class="row" style="justify-content:space-between;padding:4px 0"><label for="t-${k}">${n}</label><input id="t-${k}" data-trl="${k}" type="number" min="1" max="9" style="width:84px"></div>`)}</div></details>
-    </div><div class="stick box"><h2>30-year simulation</h2><div id="out"></div></div>
-    <div style="grid-column:1/-1"><h2>Watch the mission</h2><div id="film"><button type="button" id="watch">Watch with these settings</button></div></div>
-    <div style="grid-column:1/-1"><h2 tabindex="-1" id="written">The written plan</h2>
+    </div><div class="stick box"><h2>30-year simulation</h2><div id="out"></div></div></div>
+    <div style="margin-top:40px"><h2>Watch the mission</h2><div id="film"><button type="button" id="watch">Watch with these settings</button></div></div>
+    <div style="margin-top:40px"><h2 tabindex="-1" id="written">The written plan</h2>
       <div class="field"><label for="title">Title</label><input id="title" name="title" required minlength="3" maxlength="120" value="${f.title}"></div>
       <div class="field"><label for="summary">Summary</label><small>What the plan is, in a few sentences.</small><textarea id="summary" name="summary" required maxlength="4000">${f.summary}</textarea></div>
       <div class="field"><label for="mods">Changes to the base plan (optional)</label><textarea id="mods" name="mods" maxlength="20000">${f.mods}</textarea></div>

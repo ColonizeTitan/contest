@@ -205,7 +205,7 @@ diffuseColor.rgb *= 1.0 + 0.14 * ripple + 0.45 * grain + 0.22 * (patchy - 0.5) -
     for (const [m, geo] of M.bake(M.SHIP(p, R, thick))) ring.add(Object.assign(new T.Mesh(geo, skin[m]), { castShadow: m === 'body' }));
   }
   let working = true;
-  const aboard = (ship) => { land.visible = !ship; space.visible = ship; labels.hidden = ship; scene.fog = ship ? null : fog; scene.background = new T.Color(ship ? 0x120c22 : SKY); };
+  const aboard = (ship) => { land.visible = !ship; space.visible = ship; labels.hidden = ship || !playable; scene.fog = ship ? null : fog; scene.background = new T.Color(ship ? 0x120c22 : SKY); };
   function setYear(row, p) { // plan films
     const ship = row.phase === 'transit'; aboard(ship);
     if (ship) return;
