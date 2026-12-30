@@ -30,7 +30,7 @@ const TELL = {
   work: { say: (c, S) => [S.round ? 'There is always more to do than there are people to do it. What comes first?' : 'The robots that came ahead left one building of each kind. The rest is up to you. What comes first?'] },
   grow: { title: 'The photograph', say: (c) => [`Someone wants a picture of everyone. It takes a while to find all ${c.p.crew.toLocaleString('en-US')} of you.`, 'A couple at the back ask you whether they may have a child here.'] },
 };
-const SAY = { landing: { cargo: 'Send the cargo down first, and wait until it reports' } };
+const SAY = { landing: { cargo: 'Send the cargo down first, and wait until it reports' }, late: { law: 'Pay for the next ships in advance, through escrow' } };
 
 export const fresh = (seed = 1 + Math.floor(Math.random() * 1e6)) => ({ v: 1, seed, base: null, start: null, steps: [], when: [], stage: 'intro', year: 0, round: 0, seen: [], built: {}, job: null, event: null });
 export const settings = (S) => S.start ? Story.replay({ start: S.start, steps: S.steps }) : Sim.clean({});
@@ -207,7 +207,7 @@ export function makeMission({ $, $$, h, raw, put, api, icon, usd, many, main, st
     function end(row, rows) {
       const [title, text] = ending(row), lost = row.dead, p = settings(S), what = {}; for (const e of news(rows, 1, S.year)) if (e.lost) what[e.name] = (what[e.name] || 0) + e.lost;
       const worst = Object.entries(what).sort((a, b) => b[1] - a[1])[0];
-      paint(title, h`<p>${text}</p><p>${row.pop ? `${row.pop.toLocaleString('en-US')} people live on Titan in year ${S.year}.` : `It lasted ${S.year} years.`} ${lost ? `${many(lost, 'person', 'people')} died${worst ? `, most of them from this: ${worst[0].toLowerCase()}.` : ', a few at a time.'}` : 'Nobody died.'} It cost ${usd(Sim.budget(p).total)}.</p><p>Your decisions are already written up as a plan. On paper it is flown 200 times, not once, and people judge it.</p>`,
+      paint(title, h`<p>${text}</p><p>${row.pop ? `${row.pop.toLocaleString('en-US')} people live on Titan in year ${S.year}.` : `It lasted ${S.year} years.`} ${lost ? `${many(lost, 'person', 'people')} died${worst ? `. The worst single cause was this: ${worst[0].toLowerCase()}.` : ', a few at a time.'}` : 'Nobody died.'} It cost ${usd(Sim.budget(p).total)}.</p><p>Your decisions are already written up as a plan. On paper it is flown 200 times, not once, and people judge it.</p>`,
         h`<button class="main" id="enter">Enter this plan in the contest</button><button class="a" id="over">Fly again</button><a href="#/">Visit the shared settlement</a>`);
       $('.small', card)?.remove();
       $('#enter').onclick = () => { if (store.get('draft_mission') && !confirm('Replace the draft from your earlier mission?')) return; store.set('draft_mission', draft(S)); location.hash = '#/edit/new?mission=1'; };
