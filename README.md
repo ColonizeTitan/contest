@@ -4,7 +4,7 @@ A contest to create independent space colony plans, live at **https://colonizeti
 
 [![A settlement on Titan under its haze, with a spinning colony in orbit and Saturn behind it](site/og-preview.png)](https://colonizetitan.org)
 
-Visitors walk and fly around a shared settlement on Titan, change a colony plan by playing a branching story or by setting everything themselves, run a 30-year simulation and a budget, and enter the plan in the contest. Anyone can fork a plan, even from one decision in its story.
+Visitors fly a mission: they choose a ship and its people, land on Titan, and run the settlement until year 30, with a decision now and then. A finished mission becomes a plan that they can enter in the contest. They can also work shifts in a settlement that all visitors share, or write a plan with a branching story or by setting everything themselves, with a 30-year simulation and a budget. Anyone can fork a plan, even from one decision in its story.
 
 ## What is here
 
@@ -13,9 +13,11 @@ Visitors walk and fly around a shared settlement on Titan, change a colony plan 
 | `site/` | The website. This folder is exactly what is deployed. |
 | `site/_worker.js` | The server: accounts, plans, votes, comparisons, judging, grants, escrow records and the public ledger |
 | `site/sim.js` | The mission simulation and the budget generator, with their assumptions |
-| `site/story.js` | The branching story in the plan editor |
+| `site/mission.js` | The mission: the order of its parts, the choice of the next event, and its screen |
+| `site/story.js` | The scenes and choices that the mission and the plan editor share |
 | `site/grants.js`, `site/app.js`, `site/town.js` | The grant screens, the other screens, and the 3D settlement |
 | `site/models.js` | The shapes in the 3D settlement: people, robots, buildings, tools and the transit ship |
+| `site/scenes/` | Small pictures of the events. They are stills of the camera shots in `town.js` (`SHOTS`), for the plan editor and for browsers without 3D. |
 | `site/vehicles/` | Pictures of the vehicles in the starting documents. They were made for this site, and are not figures from the documents. |
 | `schema.sql` | The database tables (Cloudflare D1). It is safe to run more than once. |
 | `PDFs/` | Eight of the documents that the plans start from. The site shows these files from the `master` branch at `https://colonizetitan.org/PDFs/`, so do not move or rename them. |
@@ -29,7 +31,7 @@ You need Node.js. There is no build step.
 npx wrangler pages dev site --d1 DB=local --binding ADMIN_KEY=a-long-local-test-key
 ```
 
-The site creates its tables on the first request. The administration page is at `/#/admin`.
+Run the tests with `node --test tests/*.mjs`. The site creates its tables on the first request. The administration page is at `/#/admin`.
 
 ## Deploy it
 

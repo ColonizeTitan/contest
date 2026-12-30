@@ -79,9 +79,10 @@ wrangler pages deployment list --project-name colonizetitan --environment produc
 wrangler pages deploy site --project-name colonizetitan --branch main
 ```
 
-**Preview** uses a non-production branch. Preview currently lacks `DB` and
-`ADMIN_KEY`, so expect API requests to return 503. Verify the static site and
-test database features locally. Never connect a preview to production D1.
+**Preview** uses a non-production branch. Its `DB` binding is the separate D1
+database `colonizetitan-preview`, which holds test data only. Never connect a
+preview to production D1. Preview has no `ADMIN_KEY` unless one is set in the
+Pages settings, so admin requests return 503 without it.
 
 ```sh
 wrangler pages deploy site --project-name colonizetitan --branch preview

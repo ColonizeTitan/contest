@@ -1,5 +1,5 @@
 // Titan Colonization Plan Contest: Cloudflare Pages worker (advanced mode).
-// License: AGPL-3.0-or-later or Apache-2.0, as in github.com/ColonizeTitan/contest.
+// License: AGPL-3.0-or-later or Apache-2.0, as in the original contest.
 //
 // Bindings (Pages project > Settings):
 //   DB         D1 database, required. Tables are created on the first request.
@@ -950,7 +950,7 @@ async function pdf(req, url) {
   const ask = new Headers({ 'Accept-Encoding': 'identity' }); // viewers read long files in parts
   for (const k of ['Range', 'If-Range', 'If-None-Match']) if (req.headers.get(k)) ask.set(k, req.headers.get(k));
   const from = await fetch(`${PDF_SOURCE}${name}.pdf`, { method: req.method, headers: ask, cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } } }).catch(() => null);
-  if (!from || ![200, 206, 304, 416].includes(from.status)) return Response.redirect(`${PDF_SOURCE}${name}.pdf`, 302); // at worst, the download still works
+  if (!from || ![200, 206, 304, 416].includes(from.status)) return new Response('This document is not available now. Try again later.', { status: 502, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY } });
   const headers = new Headers({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}.pdf"`, 'Cache-Control': 'public, max-age=86400', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' });
   for (const k of ['Content-Length', 'Content-Range', 'ETag']) if (from.headers.get(k)) headers.set(k, from.headers.get(k));
   return new Response(from.body, { status: from.status, headers });
