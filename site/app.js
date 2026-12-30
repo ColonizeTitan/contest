@@ -122,11 +122,10 @@ async function home() {
       <p>Judges and visitors rank the plans, and the simulator flies each one 200 times. Finish a mission and enter it, or write a plan yourself.</p>
       <div class="row"><a class="btn" href="#/plans">See the plans</a><a href="${guidedPlan}">Write a plan</a></div>
     </section>
-    <section><details id="about"><summary>About Titan, the crew and the numbers</summary><div>
-    <div id="new"><h2 tabindex="-1">New to Titan?</h2><p>It is Saturn's largest moon, and the only moon with a thick atmosphere. Methane rain feeds rivers, lakes and seas there. The air pressure is about 1.5 times Earth's, so outside you would need oxygen and a heated suit for the extreme cold, but not a pressure suit.</p>
-      <div class="intro">${INTRO.map((g) => h`<div><h3 class="kind">${g.kind}</h3><ul>${g.links.map(([u, t, d]) => h`<li><a href="${u}" rel="noopener">${t}</a><br><small>${d}</small></li>`)}</ul></div>`)}</div></div>
-    <div class="split" style="margin-top:40px"><div><h2>Shifts each day</h2><p id="totals"></p><div id="hist"></div><details><summary>Show the numbers</summary><div class="scroll" id="histT"></div></details></div><div><h2 id="crew" tabindex="-1">Meet the crew</h2><p>They know the place, and not all of them are people.</p><div class="row" id="folk">${PEOPLE.map((p) => h`<button data-id="${p.id}">${p.name}, ${p.role.toLowerCase()}</button>`)}</div></div></div>
-    <div class="top" style="margin-top:40px"><h3>Page colors</h3><div class="seg pill" role="group" aria-label="Page colors">${['System', 'Light', 'Dark'].map((t) => h`<button type="button" data-theme-set="${t.toLowerCase()}">${t}</button>`)}</div></div></div></details></section></div>`);
+    <section id="new"><h2 tabindex="-1">New to Titan?</h2><p>It is Saturn's largest moon, and the only moon with a thick atmosphere. Methane rain feeds rivers, lakes and seas there. The air pressure is about 1.5 times Earth's, so outside you would need oxygen and a heated suit for the extreme cold, but not a pressure suit.</p>
+      <div class="intro">${INTRO.map((g) => h`<div><h3 class="kind">${g.kind}</h3><ul>${g.links.map(([u, t, d]) => h`<li><a href="${u}" rel="noopener">${t}</a><br><small>${d}</small></li>`)}</ul></div>`)}</div></section>
+    <section><div class="split"><div><h2>Shifts each day</h2><p id="totals"></p><div id="hist"></div><div class="scroll" id="histT" style="max-height:260px;overflow-y:auto;margin-top:16px" role="region" aria-label="Shifts each day, as numbers" tabindex="0"></div></div><div><h2 id="crew" tabindex="-1">Meet the crew</h2><p>They know the place, and not all of them are people.</p><div class="row" id="folk">${PEOPLE.map((p) => h`<button data-id="${p.id}">${p.name}, ${p.role.toLowerCase()}</button>`)}</div></div></div>
+    <div class="top" style="margin-top:40px"><h3>Page colors</h3><div class="seg pill" role="group" aria-label="Page colors">${['System', 'Light', 'Dark'].map((t) => h`<button type="button" data-theme-set="${t.toLowerCase()}">${t}</button>`)}</div></div></section></div>`);
   const stage = $('#stage'), first = $('#first'), mission = $('#mission'), help = $('#instructions');
   let town = null, busy = false, retry = null;
   const nextJob = () => Object.keys(JOB_NAMES).filter(k => !state.you.shifts.includes(k)).sort((a,b) => count(a)-count(b))[0];
@@ -215,7 +214,7 @@ async function home() {
   const colors = () => { const now = store.get('theme') || 'system'; $$('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeSet === now)); };
   $$('[data-theme-set]').forEach((b) => { b.onclick = () => { const t = b.dataset.themeSet; store.set('theme', t === 'system' ? null : t); dispatchEvent(new Event('titan-theme')); colors(); }; }); colors();
   $('#help').onclick = () => help.showModal();
-  $('#toNew').onclick = () => { help.close(); $('#about').open = true; jump($('#new h2')); };
+  $('#toNew').onclick = () => { help.close(); jump($('#new h2')); };
   first.onclick = () => begin(nextJob());
   $('#folk').addEventListener('click', (e) => { const p = PEOPLE.find((x) => x.id === e.target.dataset.id); if (!p) return; $('#stage').scrollIntoView({ block: 'start' }); town ? town.talkTo(p.id) : talk(p, null); });
   const [lib] = await Promise.all([town3d().catch(() => null),loadState()]);
@@ -228,7 +227,7 @@ async function home() {
   } else {
     $('#gl').replaceChildren(); stage.classList.add('flat'); $('#fallback').hidden = false;
     $('.keys').remove(); $('.pad').remove();
-    $('#instructions h3').nextElementSibling.textContent = 'This browser cannot show the 3D view. Select any name under About Titan to start a conversation.';
+    $('#instructions h3').nextElementSibling.textContent = 'This browser cannot show the 3D view. Select any name under Meet the crew to start a conversation.';
     $('#instructions p:nth-of-type(2)').remove();
     $('#instructions h3:nth-of-type(2)').nextElementSibling.textContent = 'Choose a job and confirm your contribution. It counts toward a new building for everyone.';
   }
